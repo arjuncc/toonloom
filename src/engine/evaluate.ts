@@ -1,0 +1,176 @@
+// Project + time -> everything needed to draw that instant. No state is kept, so
+// playing, jumping to a time and exporting always give the same picture.
+import { ACTIONS, ANGLES, SETS, isOn } from '../../shared/catalog.mjs';
+import { act, finish, leaps, type Ctx } from './actions';
+import { DESIGNS } from './cast';
+import { CUBS } from './flatpen';
+import { spunChick } from './chick';
+import { spunChikku } from './chikku';
+import { spun } from './puppy';
+import { mix, type Pose } from './pose';
+import { bodyAt, dist, PERFORM, progress, spotAt, turn, walked } from './places';
+import { mouthOf, voiced } from './visemes';
+import { clamp, lerp, smooth, type Actor, type ActionKey, type Cue, type Project, type Scene, type SetKey, type Shot, type Spot } from './types';
+import { groundHeight } from './sets/ground';
+
+export interface ActorState { x: number; y: number; z: number; heading: number; pose: Pose; still?: boolean } // still: not on the way anywhere
+export interface CameraState { pos: [number, number, number]; look: [number, number, number]; fov: number }
+export type Loudness = (char: string, t: number) => number | null; // null: no sound is driving this mouth
+
+/** What the drawn friends do side-on. */
+const SIDE = new Set<ActionKey>(['walk', 'run', 'trot', 'jump', 'pounce', 'sniff', 'play', 'bounce', 'slide', 'chase', 'hop', 'belly']);
+/** Actions in which somebody speaks the words of the subtitle. */
+const SPEAKS = new Set<ActionKey>(['talk', 'sing', 'whisper', 'shy', 'pep']);
+export interface Speech { text: string; u: number; dur: number }
+/** The words this friend is saying now: those of a subtitle that runs while they talk or sing, or that starts together with something else they do when nobody is talking. */
+export function speechOf(a: Actor, scene: Scene, cues: Cue[], local: number, absolute: number): Speech | undefined {
+  const q = cues.find(c => absolute >= c.start && absolute < c.end); if (!q?.text.trim()) return;
+  const at = q.start + local - absolute, starts = (o: Actor) => o.clips.some(c => Math.abs(c.start - at) < 0.15 && c.start + c.duration > local && c.action !== 'sleep'), says = (o: Actor) => o.clips.some(c => SPEAKS.has(c.action) && local >= c.start && local < c.start + c.duration);
+  const others = scene.actors.filter(o => o !== a), mine = says(a) ? starts(a) || !others.some(o => says(o) && starts(o)) : starts(a) && !others.some(says); // whoever talks or sings goes first
+  return mine ? { text: q.text, u: absolute - q.start, dur: q.end - q.start } : undefined;
+}
+const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 1000; };
+
+/** How fast they go, compared with the others: Kunju's legs are short, Chikku dashes. */
+const PACE: Record<string, Partial<Record<ActionKey, number>>> = { kunju: { walk: 0.86, trot: 0.68, run: 0.64, bounce: 0.75, slide: 0.8, chase: 0.68 }, chikku: { walk: 0.88, trot: 1.5, chase: 0.82 } };
+export function suggestedDuration(a: ActionKey, from: Spot, to?: Spot, who?: string) {
+  const d = (ACTIONS as any)[a];
+  if (!d.travels || !to) return d.dur as number;
+  const len = dist(from, to);
+  if (a === 'pounce') return clamp(1.9 + len * 0.1, 1.9, 2.3);
+  if (a === 'jump') return clamp(0.75 + len * 0.22, 0.8, 1.6);
+  return Math.max(0.5, Math.round((len / (d.speed * (PACE[who ?? '']?.[a] ?? 1)) + (who === 'chikku' && a === 'trot' && len > 2 ? 0.95 : 0.25)) * 20) / 20);
+}
+
+/** Where the middle of the head is, closely enough to aim a camera at it. az: the side the camera looks from. */
+export function headAt(a: Actor, scene: Scene, t: number, az = 0) {
+  const { g, k, x, y, z, heading } = bodyAt(a, scene, t), d = DESIGNS[a.char], rise = g.action === 'jump' ? 0.8 * k * (1 - k) : g.action === 'pounce' ? 0.5 * k * (1 - k) : 0;
+  if (d.key === 'kunju') { const act = g.action, [h, f] = (({ peck: [0.62, 0.42], eat: [0.62, 0.42], sniff: [0.78, 0.3], stretch: [0.72, 0.4], walk: [0.97, 0.12], run: [1.02, 0.2], trot: [0.95, 0.2], chase: [1.12, 0.2], bat: [1.3, 0.15], bounce: [1.1, 0.12], hop: [1.02, 0.12], slide: [0.8, 0.3], pounce: [0.8, 0.25], laugh: [0.8, 0], yarn: [0.85, 0], roll: [0.62, -0.1], tumble: [0.7, 0], peek: [1.05, 0], cheer: [1.1, 0] }) as Record<string, number[]>)[act] ?? (g.posture === 'sit' ? [0.82, 0] : g.posture === 'lie' ? [0.42, 0.3] : [0.97, 0.05]), o = f * d.scale * (act in { peck: 1, eat: 1, sniff: 1, stretch: 1 } ? 0.7 : 1); return { x: x + Math.sin(heading) * o, y: y + (h + rise) * d.scale, z: z + Math.cos(heading) * o * 0.4, s: d.scale }; }
+  if (d.key === 'chikku') { const act = g.action, [h, f] = (({ run: [0.72, 0.42], trot: [0.66, 0.42], hop: [0.66, 0.42], pounce: [0.6, 0.42], slide: [0.9, 0], belly: [0.45, 0.5], sniff: [0.5, 0.45], stretch: [0.45, 0.35], bury: [0.72, 0.25], walk: [1.02, 0.15], chase: [1.1, 0.25], bounce: [1.18, 0.1], bat: [1.1, 0.1], roll: [0.5, -0.25], tumble: [0.7, 0], laugh: [0.92, 0], spin: [0.78, 0], peek: [1.0, 0], cheer: [1.12, 0], look: [1.1, 0.05] }) as Record<string, number[]>)[act] ?? (g.posture === 'sit' ? [0.92, 0.03] : g.posture === 'lie' ? [0.4, 0.3] : [1.03, 0.07]), o = f * d.scale * (act === 'stretch' ? 0.7 : 1); return { x: x + Math.sin(heading) * o, y: y + (h + rise) * d.scale, z: z + Math.cos(heading) * o * 0.4, s: d.scale }; }
+  const [h, f] = d.plan === 'flat' || d.plan === 'upright' ? (g.action === 'eat' && d.plan === 'flat' ? [0.72, 0.1] : g.action === 'sniff' ? [0.75, 0.3] : g.action === 'walk' || g.action === 'run' || g.action === 'trot' || g.action === 'bounce' || g.action === 'slide' || g.action === 'chase' ? [0.95, 0.35] : g.action === 'play' ? [1.15, 0.2] : g.action === 'roll' ? [0.75, 0] : g.posture === 'lie' ? [0.62, 0] : [1.1, 0]) : d.plan === 'biped' ? (g.posture === 'sit' ? [0.82, 0.06] : g.posture === 'lie' ? [0.42, 0.6] : [1.02, 0.08])
+    : g.action === 'cheer' ? [1.56, 0.21] : g.action === 'eat' ? [0.5, 0.68] : g.posture === 'sit' ? [1.23, 0.29] : g.posture === 'lie' ? [0.6, 0.6] : [1.05, 0.5];
+  if (CUBS.has(d.key) && g.posture === 'stand' && g.from === g.to && g.action !== 'laugh') { // on her feet she is drawn from the side, with the head in front of the body
+    const [up, out] = (d.key === 'mittu' ? ({ tug: [0.86, 0.45], pounce: [0.85, 0.45], stretch: [0.78, 0.5], spin: [0.95, 0.1], play: [1.3, 0.05], cheer: [1.45, 0] } as Record<string, number[]>)[g.action] : undefined) ?? ({ cheer: [1.42, 0.15], tug: [1.4, 0.2], peek: [1.15, 0.12], stretch: [0.85, 0.5], sniff: [0.72, 0.5], eat: [0.68, 0.5], yarn: [0.98, 0.5], play: [1.2, 0.4] } as Record<string, number[]>)[g.action] ?? [1.08, 0.48]; const o = (Math.sin(heading) > 0.12 ? 1 : -1) * out * d.scale; return { x: x + o * Math.cos(az), y: y + (up + rise) * d.scale, z: z - o * Math.sin(az), s: d.scale };
+  }
+  return { x: x + Math.sin(heading) * f * d.scale, y: y + (h + rise) * d.scale, z: z + Math.cos(heading) * f * d.scale, s: d.scale };
+}
+
+export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: number, loud?: Loudness, speech?: Speech): ActorState {
+  const { s, i, g, x, y, z, heading } = bodyAt(a, scene, t), design = DESIGNS[a.char], drawn = design.plan === 'flat' || design.plan === 'upright', seed = hash(a.id + a.char), set = scene.set;
+  const raw = (n: number): Pose => {
+    const q = s[n], len = dist(q.from, q.to), u = t - q.start, dur = isFinite(q.end) ? q.end - q.start : 1e6;
+    const c: Ctx = { u: n < i ? Math.min(u, dur) : u, dur, t: absolute, dist: walked(q, progress(q, t)) / design.scale, seed, posture: q.posture, plan: design.plan, small: CUBS.has(design.key), pup: design.key === 'mittu', chick: design.key === 'kunju', squirrel: design.key === 'chikku', left: (design.key === 'kunju' || design.key === 'chikku') && Math.sin(bodyAt(a, scene, q.start + 0.36).heading) < -0.15, side: drawn && q.action === 'idle' && n > 0 && SIDE.has(s[n - 1].action) && isFinite(q.end) && q.end - q.start < 0.9 && SIDE.has(s[n + 1]?.action) };
+    let act_ = q.action;
+    if (act_ === 'play') { const mate = scene.actors.find(o => o.id === q.clip?.face); if (mate) { const p = bodyAt(mate, scene, t), wide = Math.abs(p.x - x); c.gap = (wide > 0.5 ? wide : Math.hypot(p.x - x, p.z - z)) / design.scale; } }
+    if ((act_ === 'walk' || act_ === 'run' || act_ === 'trot' || act_ === 'bounce' || act_ === 'slide' || act_ === 'chase' || act_ === 'hop' || act_ === 'belly') && len < 0.02) { c.dist = (u * (ACTIONS as any)[act_].speed * (PACE[design.key]?.[act_] ?? 1)) / design.scale; } // marching on the spot
+    if (n < i && leaps(act_)) act_ = 'idle';
+    return finish(act(act_, c), q.clip?.mood, absolute, seed);
+  };
+  const full = (n: number): Pose => {
+    const u = t - s[n].start, fade = leaps(s[n].action) ? 0.12 : s[n].posture !== (s[n - 1]?.posture ?? s[n].posture) ? 0.5 : 0.28;
+    return n === 0 || u >= fade ? raw(n) : mix(full(n - 1), raw(n), smooth(u / fade));
+  };
+  const pose = { ...full(i) } as Pose;
+
+  // heads and eyes turn towards the person being spoken to, or the audience
+  const others = scene.actors.filter(o => o !== a), act0 = g.action;
+  let target: { x: number; y: number; z: number } | null = null;
+  const lookAt = (o: Actor) => headAt(o, scene, t);
+  const named = others.find(o => o.id === g.clip?.face);
+  const busy = drawn && act0 === 'idle' && !named ? others.map(o => ({ o, c: o.clips.find(c => t >= c.start + 0.2 && t < c.start + c.duration && c.action !== 'sleep' && c.action !== 'sit') })).filter(q => q.c).sort((p, q) => q.c!.start - p.c!.start)[0]?.o : undefined; // whoever waits watches the friend who is doing something
+  if (named) target = lookAt(named);
+  else if (busy) target = lookAt(busy);
+  else if (PERFORM.has(act0) || act0 === 'idle' || act0 === 'sit' || act0 === 'talk' || act0 === 'pep' || act0 === 'stand') target = { x: x * 0.5, y: 1.1 + y, z: z + 7 };
+  if (target && act0 !== 'look') {
+    const blend = smooth((t - g.start) / 0.4), hy = y + design.headMid * design.scale, d = Math.hypot(target.x - x, target.z - z);
+    let yaw = turn(0, Math.atan2(target.x - x, target.z - z) - heading, 1);
+    const behind = smooth((Math.PI - Math.abs(yaw)) / 0.8);
+    yaw = clamp(yaw, -1.15, 1.15) * behind * blend;
+    const open = Math.abs(heading) < 1.3 ? clamp(heading + yaw, -1.2, 1.2) - heading : yaw; // the eyes may look back, the face stays visible
+    pose.headY += open * 0.8; pose.lookX += clamp(yaw * 0.28, -0.35, 0.35);
+    const pitch = clamp(-Math.atan2(target.y - hy, Math.max(d, 0.4)), -0.45, 0.45) * blend;
+    pose.headP += pitch * 0.7; pose.lookY += clamp(-pitch * 0.4, -0.25, 0.25);
+  }
+  const l = loud?.(a.char, absolute);
+  if (l != null && act0 !== 'sleep') { pose.mouth = act0 === 'sing' || act0 === 'talk' || act0 === 'pep' ? l : Math.max(l, pose.mouth * 0.3); }
+  if ((CUBS.has(design.key) || design.key === 'kunju' || design.key === 'chikku') && act0 !== 'sleep') { // the mouth takes the shapes of the sounds
+    const says = SPEAKS.has(act0) && act0 !== 'shy' && t - g.start < (isFinite(g.end) ? g.end - g.start : 1e6), here = speech ?? (says || (l ?? 0) > 0.04 ? { text: '', u: t - g.start, dur: isFinite(g.end) ? g.end - g.start : 1e6 } : undefined);
+    if (here && (l == null ? speech || says : true)) { let m = mouthOf(here.text, here.u, here.dur, act0 === 'sing' ? 1.7 : 1); if (l != null) m = voiced(m, l); const small = act0 === 'whisper' ? 0.6 : act0 === 'shy' ? 0.7 : 1; pose.mouth = m.open * small; pose.mRound = m.round; pose.mWide = m.wide; pose.mTeeth = m.teeth; pose.mTongue = m.tongue; }
+  }
+  if (act0 === 'spin' && design.key === 'mittu') Object.assign(pose, spun(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'kunju') Object.assign(pose, spunChick(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'chikku') Object.assign(pose, spunChikku(t - g.start, g.end - g.start)); else pose.spin = pose.turns = pose.curl = 0; // never blended, or the turns would run backwards
+  pose.mouth = clamp(pose.mouth, 0, 1);
+  return { x, y, z, heading, pose, still: g.from === g.to };
+}
+
+// ---------------------------------------------------------------------- cameras
+export const FOV = 30;
+export const shotAt = (scene: Scene, t: number) => { let r: Shot | undefined; for (const s of [...scene.shots].sort((a, b) => a.start - b.start)) if (s.start <= t + 1e-6 || !r) r = s; return r; };
+const WIDE: Record<SetKey, { look: [number, number, number]; r: number }> = { meadow: { look: [0, 1.15, 0], r: 3.1 }, treehouse: { look: [0, 1.45, 0], r: 2.9 }, room: { look: [0, 1.05, 0], r: 2.05 }, garden: { look: [0, 1.3, 0], r: 2.7 } };
+
+/** Turns the camera just enough that no friend stands in front of the one being filmed. The same for the whole shot, so it never swings. */
+function clearAngle(scene: Scene, me: Actor, az: number, D: number, times: number[], circling: boolean) {
+  const near = times.flatMap(t => { const h = headAt(me, scene, t); return scene.actors.filter(o => o !== me).map(o => { const q = headAt(o, scene, t); return { x: q.x - h.x, z: q.z - h.z, r: 0.48 * h.s + (DESIGNS[o.char].plan === 'biped' ? 0.36 : 0.48) * q.s + 0.06 }; }); });
+  const hidden = (a: number) => near.reduce((m, o) => { const d = o.x * Math.sin(a) + o.z * Math.cos(a), side = Math.abs(o.x * Math.cos(a) - o.z * Math.sin(a)); return d > 0.15 && d < D + 0.6 ? Math.max(m, o.r - side) : m; }, 0);
+  const cover = (a: number) => (circling ? Math.max(hidden(a - 0.35), hidden(a), hidden(a + 0.35)) : hidden(a)); let best = az, least = cover(az);
+  for (let n = 1; n <= 24 && least > 0; n++) for (const q of [az - Math.sign(az || 1) * n * 0.07, az + Math.sign(az || 1) * n * 0.07]) { if (Math.abs(q) > 1.35) continue; const c = cover(q); if (c < least - 0.02) { least = c; best = q; } }
+  return best;
+}
+export function evaluateCamera(scene: Scene, t: number, aspect: number): CameraState {
+  const shot = shotAt(scene, t);
+  if (shot?.custom) return { ...shot.custom, fov: FOV };
+  const next = [...scene.shots].filter(s => shot && s.start > shot.start).sort((a, b) => a.start - b.start)[0];
+  const t0 = shot?.start ?? 0, t1 = Math.min(next?.start ?? scene.duration, scene.duration), k = clamp((t - t0) / Math.max(t1 - t0, 0.01), 0, 1);
+  const framing = shot?.framing ?? 'wide', move = shot?.move ?? 'still', all = framing === 'wide' || framing === 'group' || shot?.target === 'all';
+  const garden = scene.set === 'garden', off = (a: Actor) => [t0, lerp(t0, t1, 0.5), t1 - 0.01].every(q => Math.abs(spotAt(a, scene, q).x) > 4.5), seen = garden ? scene.actors.filter(a => !off(a)) : scene.actors; // who still waits beside the stage is not filmed
+  const cast = all ? (seen.length ? seen : scene.actors) : scene.actors.filter(a => a.id === shot?.target), edge = garden && cast.length > 1 ? 3.4 : 1.2;
+  if (!all && framing === 'full') for (const c of cast[0]?.clips ?? []) if (c.action === 'play' && c.start < t1 - 0.2 && c.start + c.duration > t0 + 0.2) { const mate = scene.actors.find(a => a.id === c.face); if (mate && !cast.includes(mate)) cast.push(mate); } // two friends playing are filmed together
+  const set = scene.set, bounds = (SETS as any)[set].bounds;
+  const from = ((ANGLES as any)[shot?.angle ?? 'front'].deg * Math.PI) / 180;
+  let look: [number, number, number], r: number, watch: number[] | null = null;
+  if (framing === 'wide' || !cast.length) { look = [...WIDE[set].look]; r = WIDE[set].r; if (move === 'follow' && cast.length) look[0] = clamp(cast.reduce((s, a) => s + spotAt(a, scene, t).x, 0) / cast.length, -3, 3); }
+  else {
+    // frame everything the subject does during the shot, unless the camera follows
+    const marks = cast.flatMap(a => a.clips.flatMap(c => [c.start, c.start + c.duration / 2, c.start + c.duration])).filter(q => q > t0 && q < t1);
+    const times = move === 'follow' ? [t] : [t0, lerp(t0, t1, 0.5), t1, ...marks], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; if (cast.length === 1) watch = [t0, lerp(t0, t1, 0.25), lerp(t0, t1, 0.5), lerp(t0, t1, 0.75), t1 - 0.01, ...marks];
+    for (const a of cast) for (const q of times) {
+      const p = bodyAt(a, scene, q), head = headAt(a, scene, q, from), s = head.s, tight = framing === 'close' || framing === 'medium';
+      const c = tight ? head : p, x = clamp(c.x, bounds.x[0] + edge, bounds.x[1] - edge);
+      const [b, w] = framing === 'close' ? [head.y - 0.52 * s, 0.36] : framing === 'medium' ? [head.y - 0.68 * s, 0.42] : [p.y, a.char === 'kunju' ? 0.92 : a.char === 'chikku' ? 1.08 : 0.62]; // Kunju's open wings reach far for its size, and Chikku has its tail
+      [x - w * s, b, c.z - w * s].forEach((v, n) => { lo[n] = Math.min(lo[n], v); }); [x + w * s, a.char === 'chikku' && !tight ? Math.max(head.y + 0.5 * s, p.y + 1.45 * s) : head.y + (a.char === 'kunju' ? 0.6 : 0.5) * s, c.z + w * s].forEach((v, n) => { hi[n] = Math.max(hi[n], v); });
+      if (!tight) { const e = 0.42 * s, hx = clamp(head.x, bounds.x[0] + edge - 0.6, bounds.x[1] - edge + 0.6); lo[0] = Math.min(lo[0], hx - e); hi[0] = Math.max(hi[0], hx + e); lo[2] = Math.min(lo[2], head.z - e); hi[2] = Math.max(hi[2], head.z + e); } // the head reaches past the body
+    }
+    look = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+    const halfH = (hi[1] - lo[1]) / 2, halfW = Math.hypot(hi[0] - lo[0], (hi[2] - lo[2]) * 0.5) / 2 / aspect;
+    r = Math.max(halfH, halfW) * (framing === 'close' ? 1.22 : 1.3);
+  }
+  let D = r / Math.tan((FOV * Math.PI) / 360), az = from;
+  const e = smooth(k); if (watch && scene.actors.length > 1) az = clearAngle(scene, cast[0], az, D, watch, move === 'orbit');
+  if (watch && (cast[0].char === 'kunju' || cast[0].char === 'chikku') && move === 'still') { // Kunju and Chikku are small, so a bigger friend's face can be cut by the edge: look a little to the other side
+    const half = D * Math.tan((FOV * Math.PI) / 360) * aspect, ax = Math.cos(az), azz = -Math.sin(az); let left = 0, right = 0;
+    for (const o of scene.actors) if (o !== cast[0]) for (const q of watch) {
+      const h = headAt(o, scene, q), w = 0.45 * h.s, off = (h.x - look[0]) * ax + (h.z - look[2]) * azz;
+      if (off > 0 && off + w > half && off - w < half) right = Math.max(right, half - off + w); if (off < 0 && off - w < -half && off + w > -half) left = Math.max(left, half + off + w);
+    }
+    const by = right && left ? 0 : left - right; if (Math.abs(by) < 0.34 * half) { look[0] += by * ax; look[2] += by * azz; }
+  }
+  if (move === 'push') D *= lerp(1.18, 0.86, e); if (move === 'pull') D *= lerp(0.86, 1.2, e); if (move === 'orbit') az += lerp(-0.35, 0.35, e);
+  const el = shot?.height === 'low' ? -0.02 : shot?.height === 'high' ? 0.52 : 0.14;
+  const pos: [number, number, number] = [look[0] + Math.sin(az) * Math.cos(el) * D, look[1] + Math.sin(el) * D, look[2] + Math.cos(az) * Math.cos(el) * D];
+  if (set === 'room') { pos[0] = clamp(pos[0], -3.05, 3.05); pos[1] = clamp(pos[1], 0.2, 2.9); }
+  pos[1] = Math.max(pos[1], groundHeight(set, pos[0], pos[2]) + 0.22);
+  return { pos, look, fov: FOV };
+}
+
+const views = new WeakMap<Scene, Scene>();
+/** The scene without the friends who are switched off. They stay in the saved project. */
+export function shown(s: Scene): Scene { if (s.actors.every(a => isOn(a.char))) return s; let v = views.get(s); if (!v) views.set(s, (v = { ...s, actors: s.actors.filter(a => isOn(a.char)) })); return v; }
+export function sceneAt(p: Project, t: number): { scene: Scene; index: number; local: number; start: number } {
+  let start = 0;
+  for (let i = 0; i < p.scenes.length; i++) { const s = p.scenes[i]; if (t < start + s.duration || i === p.scenes.length - 1) return { scene: s, index: i, local: clamp(t - start, 0, s.duration), start }; start += s.duration; }
+  throw new Error('Project has no scenes');
+}
+/** 0 = clear picture, 1 = fully dark. */
+export function fadeAt(p: Project, t: number) {
+  const { scene, index, local } = sceneAt(p, t), next = p.scenes[index + 1], F = 0.35;
+  return Math.max(scene.fade ? 1 - smooth(local / F) : 0, next?.fade ? 1 - smooth((scene.duration - local) / F) : 0);
+}

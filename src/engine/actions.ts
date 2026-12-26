@@ -1,0 +1,335 @@
+// What each action looks like. Every function is a pure function of its inputs.
+import { nearest } from '../../shared/catalog.mjs';
+import { chickAct } from './chick';
+import { chikkuAct } from './chikku';
+import { pupAct } from './puppy';
+import { FEET, mix as mix2, pose, type Foot, type Pose } from './pose';
+import { clamp, lerp, smooth, type ActionKey, type Mood } from './types';
+
+export type Posture = 'stand' | 'sit' | 'lie';
+/** flat: a drawn cat. upright: a drawn animal on two legs, which moves like a biped. */
+export type Plan = 'quad' | 'biped' | 'flat' | 'upright';
+export interface Ctx { u: number; dur: number; t: number; dist: number; seed: number; posture: Posture; plan: Plan; side?: boolean; gap?: number; small?: boolean; pup?: boolean; chick?: boolean; squirrel?: boolean; left?: boolean }
+const seedOf = (c: Ctx) => Math.abs(c.seed * 7.31);
+const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor } = Math;
+const BEAT = 2; // beats per second for dancing and singing
+const add = (p: Pose, o: Partial<Pose>): Pose => { const r = { ...p } as Pose; for (const k in o) r[k] = (r[k] ?? 0) + (o[k] as number); return r; };
+const set = (p: Pose, o: Partial<Pose>): Pose => ({ ...p, ...o }) as Pose;
+
+/** A foot that stays planted while the body passes over it, then swings forward. */
+function step(phase: number, stance: number, cycle: number, lift: number) {
+  const p = phase - floor(phase), stride = cycle * stance;
+  if (p < stance) return { z: stride * (0.5 - p / stance), y: 0, p: 0 };
+  const s = (p - stance) / (1 - stance);
+  return { z: stride * (smooth(s) - 0.5), y: lift * sin(Math.PI * s), p: 0.7 * sin(Math.PI * s) * (1 - s) - 0.25 * sin(Math.PI * s) * s };
+}
+export const foot = (f: Foot, s: { z: number; y: number; p: number }) => ({ [f + 'z']: s.z, [f + 'y']: s.y, [f + 'p']: s.p });
+
+// ---------------------------------------------------------------- standing still
+export function posture(c: Ctx): Pose {
+  const b = sin(c.t * 2.2 + c.seed); // breathing
+  if (c.side) return pose({ side: 1, dip: 0.16 + 0.01 * b, hy: 0.003 * b, tailS: 0.6, tailP: 0.08, smile: 0.6, frz: 0.05, flz: -0.04, blz: 0.04, brz: -0.06 });
+  if (c.plan === 'flat') return pose({ sit: c.posture === 'sit' ? 1 : 0, lie: c.posture === 'lie' ? 1 : 0, squash: b * 0.007, headP: 0.012 * sin(c.t * 2.2 + c.seed - 0.7), tailS: c.posture === 'lie' ? 0.3 : 0.55, earP: c.posture === 'lie' ? 0.15 : 0, smile: 0.6 });
+  if (c.plan === 'quad') {
+    if (c.posture === 'sit') return pose({
+      hy: -0.265, hz: 0.1, hp: -0.72, sp: -0.06, cp: 0.1, np: -0.05, squash: b * 0.006, headP: 0.02,
+      flz: -0.1, frz: -0.1, blz: 0.28, brz: 0.28, blx: 0.05, brx: -0.05, tailP: 0.95, tailC: 0.12, tailS: 0.35, smile: 0.6,
+    });
+    if (c.posture === 'lie') return pose({
+      hy: -0.345, hp: 0.03, sp: 0.03, cp: 0.03, np: 0.42, squash: b * 0.012, headP: 0.12, headR: 0.1,
+      flz: 0.26, frz: 0.26, flx: 0.05, frx: -0.03, blz: 0.24, brz: 0.24, blx: 0.09, brx: -0.09, tailP: -0.5, tailC: -0.16, tailS: 0.12, earP: 0.35, smile: 0.4,
+    });
+    return pose({ hy: -0.012 + b * 0.005, cp: b * 0.01, tailS: 0.32, tailC: 0.05, smile: 0.6, headP: 0.02 });
+  }
+  if (c.plan === 'upright') return pose({ sit: c.posture === 'sit' ? 1 : 0, lie: c.posture === 'lie' ? 1 : 0, squash: b * 0.008, headP: 0.012 * sin(c.t * 2.2 + c.seed - 0.7), tailS: c.posture === 'lie' ? 0.15 : 0.35, smile: 0.6 });
+  const arms = { flx: -0.05, frx: 0.05, flz: 0.02, frz: 0.02, fly: 0.05, fry: 0.05 };
+  if (c.posture === 'sit') return pose({ hy: -0.19, hp: -0.12, sp: 0.06, cp: 0.05, blz: 0.24, brz: 0.24, blx: 0.05, brx: -0.05, blp: -0.7, brp: -0.7, bly: 0.03, bry: 0.03, flx: -0.03, frx: 0.03, flz: 0.06, frz: 0.06, fly: -0.13, fry: -0.13, squash: b * 0.007, tailS: 0.2, smile: 0.6 });
+  if (c.posture === 'lie') return pose({ hy: -0.2, hp: 1.05, sp: 0.2, cp: 0.12, np: -0.2, headP: 0.2, headR: 0.15, blz: -0.05, brz: -0.05, fly: -0.32, fry: -0.32, flz: 0.42, frz: 0.42, flx: -0.09, frx: 0.09, tailP: -0.55, tailC: 0.12, tailS: 0.08, earP: 0.3, smile: 0.4, squash: b * 0.012 });
+  return pose({ hy: -0.006 + b * 0.004, ...arms, tailS: 0.22, smile: 0.6 });
+}
+
+// ---------------------------------------------------------------------- walking
+/** A step of the drawn cats. The paw leaves the ground still moving back with it, swings through and is already coming back
+ *  when it lands, so it never stops in the air. mid: where the paw is, on average, under the joint. */
+export function pace(phase: number, stance: number, cycle: number, lift: number, mid: number, swing = 0.8) {
+  const p = phase - floor(phase), half = (cycle * stance) / 2;
+  if (p < stance) return { z: mid + half - cycle * p, y: 0, p: 0 };
+  const s = (p - stance) / (1 - stance), m = -cycle * (1 - stance) * swing, q = 1 - s, e = s * s * (3 - 2 * s);
+  return { z: mid + lerp(-half, half, e) + m * (s * q * q - s * s * q), y: lift * sin(Math.PI * s ** 0.85), p: 1.1 * sin(Math.PI * min(1, s * 1.25)) * (1 - s * 0.6) - 0.3 * smooth((s - 0.65) / 0.35) * (1 - smooth((s - 0.9) / 0.1)) };
+}
+/** The drawn cats on the move, seen from the side. Measured from film of kittens: in a walk each paw reaches half a trunk
+ *  forward and pushes as far back, diagonal legs follow each other, the back stays level and the tail trails behind. */
+function prowl(c: Ctx, run: boolean): Pose {
+  if (run) return gallop(c);
+  const cycle = c.small ? 0.76 : 0.86, st = 0.62, ph = c.dist / cycle, w = TAU * ph;
+  const off: Record<Foot, number> = { bl: 0, fl: 0.78, br: 0.5, fr: 0.28 }; // a hind paw steps first, the front paw on the same side follows about a fifth of a round later
+  const low = 0.5 + 0.5 * clamp(1.7 * sin(c.t * 1.25 + c.seed) + 0.5, -1, 1); // now and then the head comes up to look
+  let p = pose({ side: 1, hy: -0.008 + 0.014 * cos(w * 2 + 0.4), hp: 0.035 * sin(w * 2 + 0.6), arch: 0.06 + 0.1 * sin(w * 2), dip: 0.08 + 0.1 * low + 0.035 * sin(w * 2 - 0.5), headP: 0.05 * sin(w * 2 + 0.9) - 0.05 * (1 - low), lookY: -0.1 * low, tailP: 0.1 * sin(w) + 0.04, tailC: 0.05 * sin(w - 1), tailS: 0.6, smile: 0.55 });
+  for (const f of FEET) p = set(p, foot(f, pace(ph + off[f], st, cycle, f[0] === 'f' ? (c.small ? 0.1 : 0.072) : 0.055, f[0] === 'f' ? 0.05 : 0.0, 0.6)));
+  return p;
+}
+/** The dash of the kitten in the film (6:37). The hind legs land together and push: the front comes up and the cat flies, stretched
+ *  long. Then it lands on the front paws, the back rounds and the hind legs swing past them for the next leap. */
+function gallop(c: Ctx): Pose {
+  if (c.small) return bound(c);
+  const cycle = 1.5, st = 0.29, ph = c.dist / cycle, w = TAU * ph, at = (peak: number, times = 1) => cos(times * (w - TAU * peak));
+  const off: Record<Foot, number> = { bl: 0, br: 0.93, fl: 0.5, fr: 0.43 };
+  let p = pose({ side: 1, rush: 1, hy: 0.045 + 0.04 * at(0.42, 2) + 0.03 * at(0.72), hp: 0.15 * at(0.72), arch: 0.3 + 0.62 * at(0.95), dip: 0.2 + 0.1 * at(0.75), headP: -0.1 * at(0.72), tailP: -0.02 + 0.16 * at(0.85), tailC: 0.06 * at(0.1), tailS: 0.15, earP: 0.55, smile: 0.9, mouth: 0.12 });
+  for (const f of FEET) p = set(p, foot(f, pace(ph + off[f], st, cycle, f[0] === 'f' ? 0.13 : 0.12, f[0] === 'f' ? 0.07 : 0.0, f[0] === 'f' ? 1.05 : 1.15)));
+  return p;
+}
+/** The run of Minnu's model sheet: she pushes off with both hind legs, flies stretched out long and low with all four paws off
+ *  the ground, lands on the front paws one after the other and gathers up again. */
+function bound(c: Ctx): Pose {
+  const cycle = 1.5, st = 0.25, ph = c.dist / cycle, w = TAU * ph, at = (peak: number, times = 1) => cos(times * (w - TAU * peak)), fly = smooth(0.5 + 0.75 * at(0.38)), tuck = smooth(0.5 + 0.9 * at(0.88));
+  const off: Record<Foot, number> = { bl: 0, br: 0.95, fl: 0.47, fr: 0.4 };
+  let p = pose({ side: 1, rush: 1, hy: -0.035 + 0.075 * fly + 0.02 * tuck, hp: 0.05 - 0.13 * at(0.12) + 0.05 * at(0.7), arch: 0.72 * tuck - 0.42 * fly, dip: 0.16 + 0.12 * at(0.72), headP: -0.09 * at(0.15), tailP: 0.14 * at(0.9), tailC: 0.05 * at(0.1), tailS: 0.14, earP: 0.45, smile: 0.9, mouth: 0.45 });
+  for (const f of FEET) { const front = f[0] === 'f', q = pace(ph + off[f], st, cycle, front ? 0.12 : 0.1, front ? 0.1 : -0.03, front ? 1.05 : 1.2); p = set(p, foot(f, { ...q, z: q.z + (front ? 0.14 : -0.2) * fly * smooth(q.y / 0.05), y: q.y + (front ? 0.06 : 0.1) * fly * smooth(q.y / 0.05) })); }
+  return p;
+}
+/** The quick trot of the orange kitten in the film (8:16): diagonal paws swing together, two beats to a round, the back stays
+ *  long and level with a small bounce at each beat, the head is up and forward and the tail slopes down behind. */
+function trot(c: Ctx): Pose {
+  const cycle = c.small ? 1 : 1.14, st = 0.46, ph = c.dist / cycle, w = TAU * ph, beat = w * 2;
+  let p = pose({ rush: 0.18, side: 1, hy: 0.012 + 0.022 * sin(beat - 0.6), hp: 0.03 * sin(beat + 0.7) - 0.03, arch: 0.05 + 0.1 * sin(beat), dip: 0.1 + 0.03 * sin(beat - 0.9), headP: -0.05 + 0.04 * sin(beat + 0.3), tailP: -0.16 + 0.07 * sin(beat - 0.8), tailC: 0.1, tailS: 0.3, earP: 0.05, smile: 0.75 });
+  const off: Record<Foot, number> = { bl: 0, fr: 0.03, br: 0.5, fl: 0.53 };
+  for (const f of FEET) p = set(p, foot(f, pace(ph + off[f], st, cycle, f[0] === 'f' ? 0.13 : 0.1, f[0] === 'f' ? 0.05 : -0.01)));
+  return p;
+}
+function travel(c: Ctx, run: boolean): Pose {
+  if (c.plan === 'flat' || c.plan === 'upright') return prowl(c, run);
+  if (c.plan === 'quad') {
+    const cycle = run ? 1.45 : 0.78, st = run ? 0.42 : 0.62, ph = c.dist / cycle;
+    const off: Record<Foot, number> = run ? { bl: 0, br: 0.12, fl: 0.5, fr: 0.62 } : { bl: 0, fl: 0.25, br: 0.5, fr: 0.75 };
+    const w = TAU * ph;
+    let p = run
+      ? pose({ hy: -0.03 + 0.055 * sin(w * 1 + 2.2), hp: 0.13 * sin(w + 0.6), sp: -0.11 * sin(w + 0.2), cp: -0.13 * sin(w), headP: 0.05 * sin(w), np: 0.08, tailP: -0.35, tailC: -0.06, tailS: 0.3, earP: 0.4, smile: 0.9 })
+      : pose({ hy: -0.022 + 0.012 * cos(w * 2), hr: 0.05 * sin(w), hw: 0.06 * cos(w), sw: -0.05 * cos(w), cr: -0.05 * sin(w), cw: -0.03 * cos(w), headR: 0.035 * sin(w), headP: 0.03 + 0.025 * sin(w * 2), tailS: 0.4, tailC: 0.06, smile: 0.65 });
+    for (const f of FEET) p = set(p, foot(f, step(ph + off[f], st, cycle, run ? 0.13 : 0.085)));
+    return p;
+  }
+  const cycle = run ? 0.95 : 0.56, st = run ? 0.42 : 0.6, ph = c.dist / cycle, w = TAU * ph, k = run ? 1 : 0.55;
+  return set(pose({
+    hy: -0.015 + (run ? 0.035 : 0.014) * cos(w * 2), hr: 0.06 * sin(w), hw: 0.1 * cos(w), cw: -0.14 * cos(w), hp: run ? 0.22 : 0.05, headR: 0.05 * sin(w), headP: 0.03,
+    flz: -0.17 * k * cos(w) + 0.02, frz: 0.17 * k * cos(w) + 0.02, fly: 0.05 + 0.06 * k, fry: 0.05 + 0.06 * k, flx: -0.03, frx: 0.03, tailP: run ? -0.4 : 0, tailS: 0.35, smile: 0.7,
+  }), { ...foot('bl', step(ph, st, cycle, 0.075)), ...foot('br', step(ph + 0.5, st, cycle, 0.075)) });
+}
+
+/** Height of a jump between 0 and 1, with the moments on the ground at each end. */
+export const jumpAir = (u: number, dur: number) => clamp((u / dur - 0.24) / 0.54, 0, 1);
+/** The same for a pounce: crouch, wiggle, then a short and fast spring. */
+export const pounceAir = (u: number, dur: number) => clamp((u - (dur - 0.95)) / 0.42, 0, 1);
+/** Run and skid: when the paws lock and when she stands still again, as parts of the whole. A long run does not make the skid longer. */
+export const skidOf = (dur: number) => { const s = min(0.55, 1 / dur); return { lock: 1 - s, still: 1 - s * 0.27 }; };
+export const leaps = (a: ActionKey) => a === 'jump' || a === 'pounce';
+export const airOf = (a: ActionKey, u: number, dur: number) => (a === 'pounce' ? pounceAir(u, dur) : jumpAir(u, dur));
+function pounce(c: Ctx): Pose {
+  const { u, dur } = c, air = pounceAir(u, dur), go = dur - 0.95, s = sin(Math.PI * air), up = air > 0 && air < 1 ? cos(Math.PI * air) : 0;
+  const low = smooth(u / 0.35) * (1 - smooth((u - go + 0.02) / 0.1)), sway = sin(u * 15) * smooth((u - 0.45) / 0.3) * low, land = smooth((air - 0.9) / 0.1) * (1 - smooth((u - dur + 0.32) / 0.3));
+  const base = posture({ ...c, plan: 'flat', posture: 'stand' });
+  return add(base, { side: 1,
+    hy: -0.13 * low - 0.07 * land, hx: 0.028 * sway, hp: 0.16 * low - 0.62 * up * s + 0.1 * land, arch: 0.35 * low - 0.9 * s + 0.4 * land, dip: 0.55 * low + 0.2 * s + 0.35 * land, squash: 0.03 * s - 0.03 * land,
+    flz: 0.09 * low + 0.42 * s + 0.1 * land, frz: 0.16 * low + 0.46 * s + 0.12 * land, fly: 0.16 * s, fry: 0.2 * s, blz: 0.06 * low - 0.36 * s, brz: 0.02 * low - 0.3 * s, bly: 0.05 * s + max(0, sway) * 0.02, bry: 0.05 * s + max(0, -sway) * 0.02, blp: 0.8 * s, brp: 0.8 * s,
+    tailP: -0.7 * low - 0.8 * s, tailS: -0.3 * low, tailF: 0.9 * sin(u * 9) * low, earP: -0.15 * low + 0.5 * s, gaze: 0.35 * low + 0.2 * s, lid: -0.28 * low, smile: 0.2 * low + 0.3 * s, mouth: 0.3 * s,
+  });
+}
+function jump(c: Ctx): Pose {
+  const p = c.u / c.dur, air = jumpAir(c.u, c.dur), crouch = smooth(p / 0.2) * (1 - smooth((p - 0.2) / 0.1)), land = smooth((p - 0.76) / 0.07) * (1 - smooth((p - 0.84) / 0.16));
+  const s = sin(Math.PI * air), up = air > 0 && air < 1 ? cos(Math.PI * air) : 0, side = c.plan === 'flat' || c.plan === 'upright', q = c.plan === 'quad' || side, d = crouch + land * 0.8;
+  const tuck = 0.1 * s;
+  return set(posture({ ...c, plan: side ? 'flat' : c.plan, posture: 'stand' }), q ? { ...(side ? { side: 1, dip: 0.15, arch: 0.4 * d - 0.7 * s } : {}),
+    hy: -0.15 * d, hp: -0.42 * up * s * 1.6 + 0.08 * crouch, sp: 0.1 * crouch - 0.08 * s, squash: -0.07 * d + 0.07 * s, headP: -0.12 * up,
+    fly: tuck, fry: tuck, flz: 0.22 * s, frz: 0.18 * s, flp: 0.5 * s, frp: 0.5 * s, bly: tuck * 0.6, bry: tuck * 0.6, blz: -0.2 * s, brz: -0.16 * s, blp: 0.7 * s, brp: 0.7 * s,
+    tailP: -0.5 * s, tailC: -0.05, earP: 0.45 * s, smile: 0.9, mouth: 0.4 * s,
+  } : {
+    hy: -0.13 * d, hp: 0.25 * crouch + 0.1 * s, squash: -0.08 * d + 0.08 * s, fly: -0.05 * crouch + 0.34 * s, fry: -0.05 * crouch + 0.34 * s, flx: 0.05 * s, frx: -0.05 * s, flz: -0.1 * crouch, frz: -0.1 * crouch,
+    bly: tuck, bry: tuck, blp: 0.6 * s, brp: 0.6 * s, tailP: -0.4 * s, smile: 0.9, mouth: 0.4 * s,
+  });
+}
+
+// ------------------------------------------------------------------- performances
+/** Looks one way, holds, then snaps to the next, as kittens do. */
+const glance = (u: number, dur: number) => {
+  const n = max(2, Math.round(dur / 0.85)), at = clamp(u / dur, 0, 0.9999) * n, i = floor(at), to = (k: number) => (k < 0 || k >= n - 1 ? 0 : [-1, 0.95, -0.55, 0.7][k % 4]);
+  return lerp(to(i - 1), to(i), smooth(((at - i) * dur) / n / 0.2));
+};
+const chatter = (t: number, seed: number) => { // mouth shapes when there is no sound to follow
+  const a = 0.5 + 0.5 * sin(t * 13 + seed), b = 0.5 + 0.5 * sin(t * 7.3 + seed * 2 + 1);
+  return clamp(a * 0.75 * (0.35 + b), 0, 0.85);
+};
+const raise = (c: Ctx, side: 'l' | 'r', up: number, out: number, fwd: number): Partial<Pose> => {
+  const s = side === 'l' ? 1 : -1, f = 'f' + side;
+  return c.plan === 'quad' ? { [f + 'x']: s * out, [f + 'y']: up, [f + 'z']: fwd, [f + 'p']: -1.25 * smooth(up * 3) } : { [f + 'x']: s * (out * 0.75), [f + 'y']: up * 0.95, [f + 'z']: fwd * 0.4, [f + 'p']: -0.9 };
+};
+
+export function act(a: ActionKey, c: Ctx): Pose {
+  const { u, t, dur, plan } = c, q = plan === 'quad' || plan === 'flat', drawn = plan === 'flat' || plan === 'upright', flat = plan === 'flat', b = posture(c), beat = t * BEAT * Math.PI, inOut = smooth(u / 0.3) * smooth((dur - u) / 0.3);
+  if (c.chick) return chickAct(a, c);
+  if (c.squirrel) return chikkuAct(a, c);
+  if (c.pup) return pupAct(a, c);
+  if (!c.small) a = nearest(a, '') as ActionKey; // some are only for Minnu
+  if (!drawn) a = ({ pounce: 'jump', bat: 'wave', sniff: 'look', wash: 'idle', roll: 'laugh', play: 'dance' } as Partial<Record<ActionKey, ActionKey>>)[a] ?? a; // these are only drawn
+  switch (a) {
+    case 'walk': return travel(c, false);
+    case 'run': return travel(c, true);
+    case 'trot': return trot(c);
+    case 'jump': return jump(c);
+    case 'pounce': return pounce(c);
+    case 'bounce': { // a rocking hop: the front paws come up together, she lands on them and the hind legs follow
+      const cycle = 0.92, ph = c.dist / cycle, w = TAU * ph, off: Record<Foot, number> = { bl: 0, br: 0.14, fl: 0.5, fr: 0.44 }, at = (x: number) => cos(w - TAU * x);
+      let p = pose({ side: 1, rush: 0.12, hy: 0.03 + 0.05 * cos(2 * (w - TAU * 0.4)) * 0.6 + 0.02 * at(0.3), hp: -0.06 - 0.17 * at(0.18), arch: 0.12 - 0.15 * at(0.3), dip: 0.08 + 0.05 * at(0.68), headP: -0.07 * at(0.25), headR: 0.05 * sin(w * 0.5), tailP: 0.1 * at(0.9), tailC: 0.07 * at(0.15), tailS: 0.7, wag: smooth(3 * at(0.13) - 2), earP: 0.12 * at(0.7), smile: 0.95, mouth: 0.5 });
+      for (const f of FEET) { const front = f[0] === 'f'; p = set(p, foot(f, pace(ph + off[f], front ? 0.36 : 0.46, cycle, front ? 0.22 : 0.09, front ? 0.12 : -0.02, 0.8))); }
+      return p;
+    }
+    case 'slide': { // runs, locks the front paws and slides on with wide eyes
+      const { lock, still } = skidOf(dur), v = (u / dur - lock) * dur, end = (1 - lock) * dur, stop = (still - lock) * dur, s = smooth((v + 0.04) / 0.16) * (1 - smooth((v - stop) / (end - stop))), shake = sin(u * 31) * s, after = smooth((v - stop) / (end - stop)), run = gallop(c), rest = posture({ ...c, posture: 'stand' });
+      const skids = add(rest, { side: 1, hy: -0.05 + 0.004 * shake, hz: -0.1, hp: 0.1, arch: 0.42, dip: 0.24, headP: -0.12, flz: 0.42 + 0.012 * shake, frz: 0.33 - 0.012 * shake, blz: 0.14, brz: 0.1, lid: -0.3, mouth: 0.6, smile: 0.4, earP: -0.1, tailS: 0.4, tailP: -0.12, tailF: 0.3 * shake, skid: smooth(v / 0.1) * (1 - smooth((v - stop * 0.7) / (stop * 0.3))) });
+      return v < 0.2 ? mix2(run, skids, smooth((v + 0.04) / 0.16)) : mix2(skids, rest, after);
+    }
+    case 'chase': { // the run, with a butterfly just out of reach
+      const p = gallop(c), off = smooth((u - dur + 0.45) / 0.45);
+      return add(p, { toy: smooth(u / 0.25) * smooth((dur - u) / 0.2), toyX: 1.02 + 0.07 * sin(u * 5.1) + 0.12 * off, toyY: 1.24 + 0.09 * sin(u * 7.3 + 1) + 0.6 * off, lookY: 0.22, gaze: 0.12, headP: -0.14 });
+    }
+    case 'stretch': { // front paws far out, chest down to the grass, hips high, eyes shut and a big yawn; then a small shake
+      const f = u / dur, k = smooth(f / 0.24) * (1 - smooth((f - 0.74) / 0.18)), deep = smooth((f - 0.2) / 0.25) * (1 - smooth((f - 0.66) / 0.12)), quiver = sin(u * 38) * deep * 0.006, yawn = smooth((f - 0.26) / 0.14) * (1 - smooth((f - 0.62) / 0.12)), shake = sin(u * 26) * smooth((f - 0.86) / 0.04) * (1 - smooth((f - 0.96) / 0.04));
+      return add(b, { hy: 0.035 * k + quiver, hz: -0.09 * k - 0.03 * deep, hp: (0.42 + 0.05 * deep) * k, arch: (-0.35 - 0.15 * deep) * k, dip: 0.12 * k, headP: -0.12 * yawn, headR: 0.03 * k + 0.1 * shake, flz: (0.47 + 0.05 * deep) * k, frz: (0.38 + 0.05 * deep) * k, blz: -0.05 * k, brz: -0.04 * k, tailP: 0.12 * k, tailC: 0.05 * k, tailS: 0.4 * k, tailF: 0.3 * quiver * 100, lid: 0.95 * smooth((f - 0.1) / 0.12) * (1 - smooth((f - 0.7) / 0.1)), squint: 0.9 * yawn, mouth: 0.95 * yawn, smile: 0.4 * yawn, earP: 0.25 * yawn });
+    }
+    case 'yarn': { // taps the ball of wool with one paw after the other; it rolls away and she pulls it back
+      const T = 1.5, n = floor(u / T), v = u - n * T, k = inOut, near = n % 2 === 0, f = near ? 'fr' : 'fl', o = near ? 'fl' : 'fr', up = smooth((v - 0.12) / 0.2) * (1 - smooth((v - 0.36) / 0.09)), hit = smooth((v - 0.36) / 0.09) * (1 - smooth((v - 0.52) / 0.25)), away = smooth((v - 0.42) / 0.3) * (1 - smooth((v - 0.95) / 0.5)), s = max(up, hit), x = 0.97 + 0.17 * away;
+      return add(posture({ ...c, posture: 'stand' }), { side: 1, yarn: smooth(u / 0.25) * smooth((dur - u) / 0.25), yarnX: x, hp: (-0.14 * up + 0.05 * hit - 0.03) * k, hz: (0.05 * hit - 0.03 * up) * k, hy: (-0.03 - 0.03 * hit) * k, arch: 0.12 * k, dip: (0.26 + 0.08 * hit) * k, headR: 0.05 * sin(u * 2.4) * k, headP: -0.06 * up * k, gaze: 0.22 * k, lookY: -0.24 * k, lid: -0.12 * k, mouth: (0.35 + 0.3 * hit) * k, smile: 0.35 * k, tailF: 0.5 * sin(u * 6) * k, earP: -0.12 * up,
+        [f + 'z']: ((near ? 0.42 : 0.26) * up + (near ? 0.52 : 0.33) * hit) * k, [f + 'y']: (0.42 * up + 0.2 * hit) * k, [o + 'z']: (near ? -0.02 : 0.08) * k, blz: 0.03 * k, brz: -0.05 * k });
+    }
+    case 'peek': { // a box with somebody in it: ears first, then the whole face, and down again
+      const inn = smooth((u - 0.2) / 0.35) * smooth((dur - u - 0.15) / 0.35), T = 2.1, v = (u - 0.55) % T, hide = u < 0.55 || dur - u < 0.9 ? 0 : smooth((v - 0.85) / 0.22) * (1 - smooth((v - 1.62) / 0.16)), pop = hide ? 0 : max(0, sin(clamp((v - 0.02) / 0.4, 0, 1) * Math.PI)) * smooth(u - 0.4), sway = sin(u * 3.1);
+      return add(posture({ ...c, posture: 'stand' }), { side: 1, box: smooth(u / 0.22) * smooth((dur - u) / 0.18), hp: -1.08 * inn, hz: 0.3 * inn, hy: (-0.44 - 0.75 * hide + 0.05 * pop) * inn, dip: 0.42 * inn, arch: 0.15 * inn, blz: 0.2 * inn, brz: 0.26 * inn, flz: 0.1 * inn, fly: 0.63 * (1 - hide) * inn, frz: -0.36 * inn, fry: 0.69 * (1 - hide) * inn, headR: 0.09 * sway * inn, headP: -0.08 * pop, lid: -0.2 * pop, mouth: (0.45 + 0.35 * pop) * inn * (1 - hide), smile: 0.4 * inn, tailP: 0.35 * inn, tailF: 0.7 * sin(u * 7) * inn, earP: 0.1 * hide });
+    }
+    case 'tug': { // up on the hind legs with a rope in both paws, leaning back with all her weight
+      const k = smooth(u / 0.4) * smooth((dur - u) / 0.35), p1 = 0.5 + 0.5 * sin(u * 3.6 - 0.8), pull = p1 * p1 * (3 - 2 * p1), jerk = sin(u * 27) * pull * 0.008;
+      return add(posture({ ...c, posture: 'stand' }), { side: 1, rope: smooth((u - 0.15) / 0.2) * smooth((dur - u) / 0.25), taut: pull, hp: (-0.94 - 0.24 * pull) * k + jerk, hz: (0.3 - 0.06 * pull) * k, hy: (-0.17 - 0.03 * pull) * k, dip: (0.42 + 0.08 * pull) * k, arch: 0.15 * k, blz: 0.24 * k, brz: 0.2 * k, flz: (0.44 - 0.12 * pull) * k + jerk, fly: (0.74 + 0.03 * pull) * k, frz: (0.46 - 0.13 * pull) * k + jerk, fry: (0.68 + 0.03 * pull) * k, headR: (0.05 + 0.07 * pull) * k, lid: 0.95 * smooth(pull * 1.6 - 0.2) * k, squint: 0.4 * pull * k, brow: -0.8 * pull * k, mouth: 0.35 * k, mTeeth: smooth(pull * 1.7) * k, mWide: 0.4 * pull * k, smile: -1.1 * k, earP: 0.35 * pull * k, tailP: -0.25 * k, tailF: 0.3 * sin(u * 5) * k });
+    }
+    case 'whisper': { // a paw beside the mouth, the eyes to the side
+      const k = inOut, s = sin(u * 2.6);
+      return add(posture({ ...c, posture: 'stand' }), { frz: 0.27 * k, fry: (0.77 + 0.012 * s) * k, hp: -0.03 * k, flz: 0.03 * k, headR: (0.09 + 0.02 * s) * k, headP: 0.05 * k, dip: 0.06 * k, lookX: 0.32 * s * smooth(abs(s) * 2) * k, lid: 0.16 * k, brow: 0.55 * k, smile: -0.25 * k, mouth: 0.2 * k, earP: 0.12 * k, tailS: 0.2 * k });
+    }
+    case 'shy': { // sits small, ears down, one paw at the mouth, and looks up now and then
+      const k = inOut, s = sin(u * 1.9), up = smooth(sin(u * 1.9 + 0.6) * 2);
+      return add(posture({ ...c, posture: 'sit' }), { frz: (0.22 + 0.01 * s) * k, fry: (0.5 + 0.015 * s) * k, headP: (0.17 - 0.13 * up) * k, headR: (0.12 + 0.03 * s) * k, headY: 0.1 * s * k, earP: 1.1 * k, earL: 0.7 * k, earR: 0.7 * k, brow: k, lid: (0.12 - 0.08 * up) * k, lookY: 0.2 * up * k, lookX: 0.2 * s * k, blush: 0.8 * k, smile: -1.4 * k, mouth: 0.2 * k, squash: -0.02 * k, tailF: 0.35 * sin(u * 3) * k });
+    }
+    case 'bat': { // sits and hits at a butterfly: the paw waits at the chest, then flicks out
+      const k = inOut, T = 1.3, n = floor(u / T), v = u - n * T, hit = (at: number) => smooth((v - at) / 0.11) * (1 - smooth((v - at - 0.13) / 0.24)), a1 = hit(0.42), a2 = hit(0.8), far = n % 3 === 2, s = max(a1, a2);
+      const x = 0.64 + 0.06 * sin(u * 2.1) + 0.1 * smooth((v - 0.48) / 0.2) * (1 - smooth((v - 1) / 0.3)), y = 0.86 + 0.06 * sin(u * 3.3 + 1) + 0.16 * smooth((v - 0.46) / 0.16) * (1 - smooth((v - 0.95) / 0.35)), arrive = 1 - smooth(u / 0.5), leave = smooth((u - dur + 0.5) / 0.5);
+      const toy = { toy: smooth(u / 0.2) * smooth((dur - u) / 0.2), toyX: x + 0.1 * arrive + 0.05 * leave, toyY: y + 0.7 * arrive + 0.9 * leave }, face = { headP: (-0.05 - 0.05 * s) * k, headR: (0.05 * sin(u * 2.1) - 0.05 * s) * k, gaze: 0.42 * k, lookY: (0.02 + (y - 0.86) * 1.2) * k, lid: -0.18 * k, mouth: 0.3 * s * k, smile: 0.3 * k, tailF: 0.5 * sin(u * 5) * k };
+      if (!flat) return add(b, { ...toy, ...face, hp: 0.1 * s * k, frz: (0.12 + 0.2 * s) * k, fry: (0.1 + 0.26 * s) * k, flz: (0.1 + 0.12 * a2) * k, fly: (0.08 + 0.18 * a2) * k });
+      const paw = { z: 0.27 + 0.3 * s, y: 0.31 + 0.27 * s }, f = far ? 'fl' : 'fr';
+      return add(posture({ ...c, posture: 'sit' }), { ...toy, ...face, dip: 0.07 * s * k, hp: -0.05 * s * k, [f + 'z']: (paw.z - (far ? 0.2 : 0)) * k, [f + 'y']: paw.y * k });
+    }
+    case 'sniff': { // as in the film: a paw reaches out, the body leans over it, the nose searches the ground, then the head comes up to look
+      const f = u / dur, down = smooth(f / 0.14) * (1 - smooth((f - 0.66) / 0.13)), out = smooth((f - 0.1) / 0.17), back = 1 - smooth((f - 0.9) / 0.1), lift = sin(Math.PI * clamp((f - 0.08) / 0.2, 0, 1)), lean = smooth((f - 0.2) / 0.16) * back, look = smooth((f - 0.7) / 0.12) * back, quick = sin(t * 21) * (0.4 + 0.6 * abs(sin(t * 2.3))) * down;
+      return pose({ side: 1, hz: 0.1 * lean, hy: -0.03 * lean, hp: 0.12 * down * lean - 0.05 * look, arch: 0.12 * down, dip: 0.98 * down - 0.12 * look + 0.05 * sin(u * 1.9) * down, headP: 0.05 * quick - 0.35 * look + 0.08 * sin(u * 1.3) * look, tailP: 0.12 * sin(u * 0.9), tailS: 0.5, earP: -0.1 * down, lookY: -0.25 * down + 0.25 * look, lid: 0.12 * down, smile: 0.35,
+        frz: (-0.1 + 0.36 * out) * back, fry: 0.12 * lift, frp: 0.8 * lift, flz: -0.13 * out * back, brz: -0.13 * out * back, blz: 0.08 * back });
+    }
+    case 'play': { // two of them, as in the film: one crouches, rears up on the hind legs and pats the other, then drops down again
+      const T = 2.3, v = (((t + (seedOf(c) % 1) * T) % T) + T) % T, k = inOut, low = smooth(v / 0.2) * (1 - smooth((v - 0.5) / 0.14)), up = smooth((v - 0.52) / 0.26) * (1 - smooth((v - 1.82) / 0.24)), fall = smooth((v - 1.84) / 0.16) * (1 - smooth((v - 2.08) / 0.22)), wag = sin(u * 16) * low;
+      const back = clamp(2 - (c.gap ?? 2), 0, 0.8) / 2; // standing closer than planned, both keep back
+      const pat = (n: number) => up * max(0, sin((v - 0.75) * TAU * 2.1 + n * Math.PI)), p1 = pat(0), p2 = pat(1), dab = low * max(0, sin(v * 13)), hop = up * (1 - up) * 4; // hop: the hind legs jump along while the body comes up
+      return mix2(posture({ ...c, plan: 'flat', posture: 'stand' }), add(pose({ side: 1, hy: -0.09 * low - 0.05 * up - 0.03 * fall, hx: 0, hz: 0.35 * up + 0.012 * wag, hp: 0.13 * low - 0.98 * up + 0.05 * (p1 - p2) + 0.06 * fall, arch: 0.3 * low + 0.12 * up, dip: 0.5 * low + 0.34 * up + 0.3 * fall, headP: 0.08 * sin(v * 9) * up, tailP: 0.35 * wag + 0.1, tailF: 0.5 * wag, tailS: 0.5, earP: 0.3 * up, smile: 0.6, mouth: 0.25 * up + 0.2 * dab, lid: -0.12 * low,
+        frz: 0.05 * low + 0.12 * dab + (0.46 + 0.26 * p1) * up + 0.08 * fall, fry: 0.09 * dab + (0.52 + 0.15 * p1) * up, flz: 0.02 * low + (0.45 + 0.25 * p2) * up + 0.05 * fall, fly: (0.5 + 0.15 * p2) * up, frp: 0.6 * up, flp: 0.6 * up, blz: 0.05 * low + 0.39 * up, brz: -0.05 * low + 0.26 * up, bly: 0.05 * hop, bry: 0.05 * hop }), { hz: -back, flz: -back, frz: -back, blz: -back, brz: -back }), k);
+    }
+    case 'wash': { // licks a paw, then rubs it over the cheek and the ear
+      const k = inOut, T = 2.1, v = (u % T) / T, rub = smooth((v - 0.36) / 0.1) * (1 - smooth((v - 0.94) / 0.06)), r = sin(((v - 0.4) / 0.56) * TAU * 2) * rub, lick = (1 - rub) * (0.5 + 0.5 * sin(u * 13));
+      if (!flat) return add(b, { fly: (0.44 + 0.06 * r) * k, fry: (0.44 - 0.06 * r) * k, flz: 0.02 * k, frz: 0.02 * k, headP: (0.12 + 0.05 * r) * k, lid: 0.9 * rub * k, squint: 0.5 * rub * k, mouth: 0.25 * lick * k });
+      return add(posture({ ...c, posture: 'sit' }), { frz: (0.15 - 0.2 * rub - 0.03 * r) * k, fry: (0.665 + 0.12 * rub + 0.075 * r - 0.02 * lick) * k, headR: (0.02 + 0.1 * rub + 0.05 * r) * k, headP: (0.13 + 0.05 * r + 0.05 * lick) * k, lid: (0.25 + 0.72 * rub) * k, squint: 0.55 * rub * k, mouth: 0.3 * lick * k, earR: 0.5 * max(0, r) * k, smile: 0.1 * k, gaze: 0.1 * k, lookY: -0.2 * k });
+    }
+    case 'roll': { // over onto the back, paws in the air, and up again
+      const k = smooth((u - 0.1) / 0.5) * smooth((dur - u - 0.05) / 0.5), w = sin(u * 5.2) * k, p1 = sin(u * 7) * k, p2 = sin(u * 7 + 2.2) * k;
+      if (!flat) return add(posture({ ...c, posture: 'sit' }), { roll: (1.62 + 0.12 * w / max(k, 0.01)) * k, fly: (0.16 + 0.07 * p1) * k, fry: (0.16 + 0.07 * p2) * k, flz: 0.22 * k, frz: 0.24 * k, blz: 0.06 * p2, brz: 0.06 * p1, mouth: 0.45 * k, smile: 0.4 * k, squint: 0.35 * k });
+      return add(posture({ ...c, posture: 'sit' }), { roll: 1.66 * k + 0.13 * w, flz: (0.24 + 0.1 * p1) * k, fly: (0.22 + 0.1 * p2) * k, frz: (0.33 + 0.08 * p2) * k, fry: (0.36 + 0.08 * p1) * k, headR: -0.1 * w, headP: -0.05 * k, tailF: 0.4 * w, mouth: (0.35 + 0.12 * p1) * k, smile: 0.4 * k, squint: 0.3 * k, blush: 0.4 * k, gaze: 0.2 * p1 });
+    }
+    case 'idle': if (drawn && !c.side && c.posture === 'stand' && dur > 4.5) { // a long wait: sits down after a while and now and then licks a paw, like the kittens on the bench in the film
+      const from = 1.3 + (seedOf(c) % 1) * 1.6, k = smooth((u - from) / 0.6) * smooth((dur - u - 0.1) / 0.5), v = u - from - 2.6, n = floor(v / 9), w = v - n * 9, lick = v > 0 && u - w + 4.2 < dur - 1 ? smooth(w / 0.4) * (1 - smooth((w - 3.8) / 0.4)) : 0;
+      const rest = mix2(b, posture({ ...c, posture: 'sit' }), k); return add(lick ? mix2(rest, act('wash', { ...c, u: w, dur: 4.2, posture: 'sit' }), lick) : rest, { headR: 0.04 * sin(t * 0.9 + c.seed), headY: 0.07 * sin(t * 0.6 + c.seed), tailS: 0.2 * k });
+    } // falls through
+    case 'stand': case 'sit': return add(b, { headR: 0.04 * sin(t * 0.9 + c.seed), headY: 0.07 * sin(t * 0.6 + c.seed) });
+    case 'sleep': return set(b, { lid: 1, smile: 0.35, mouth: 0.05 + 0.05 * sin(t * 2.2 + c.seed), tailS: 0.05 });
+    case 'look': {
+      if (drawn) { const g = glance(u, dur), s = abs(g); return add(b, { headY: 0.95 * g, headR: 0.1 * g, headP: -0.08 * s, lookX: 0.34 * g, lid: -0.12 * s, earP: -0.12 * s, hp: -0.03 * s, smile: -0.1 }); }
+      const k = sin((u / max(dur, 0.1)) * TAU) * inOut;
+      return add(b, { headY: 0.85 * k, headP: -0.12 * abs(k), headR: 0.12 * k, lookX: 0.32 * k, cw: 0.14 * k, sw: 0.08 * k, smile: -0.1 });
+    }
+    case 'sing': {
+      const s = sin(beat * 0.5);
+      return add(b, { headR: 0.13 * s, headP: -0.13 - 0.05 * abs(sin(beat)), headY: 0.1 * sin(beat * 0.25), cr: 0.05 * s, hy: -0.012 * abs(sin(beat)), mouth: chatter(t * 0.7, c.seed), smile: 0.35, tailS: 0.35, ...(c.small ? { lid: 0.92 * smooth(0.5 + 2.4 * sin(beat * 0.25)), squint: 0.95 * smooth(0.5 + 2.4 * sin(beat * 0.25)) } : {}), ...(q ? {} : { fly: 0.1 + 0.05 * s, fry: 0.1 - 0.05 * s, flx: 0.05, frx: -0.05 }) });
+    }
+    case 'talk': if (c.small && c.posture === 'stand') { // tells it with an open paw held out in front, and puts it down again in between
+      const T = 3.4, v = (u + 0.9) % T, g = smooth((v - 0.7) / 0.35) * (1 - smooth((v - 2.6) / 0.4)) * smooth(u / 0.3) * smooth((dur - u) / 0.35), w = sin(u * 5.3);
+      return add(b, { headP: 0.045 * sin(t * 5.1 + c.seed), headR: 0.06 * sin(t * 2.3 + c.seed) - 0.04 * g, headY: 0.05 * sin(t * 1.7), mouth: chatter(t, c.seed), smile: 0.25, tailS: 0.3, flz: (0.56 + 0.04 * w) * g, fly: (0.5 + 0.07 * w) * g, palmL: smooth(g * 2 - 0.5), hp: -0.04 * g, frz: 0.03 * g });
+    } return add(b, { headP: 0.045 * sin(t * 5.1 + c.seed), headR: 0.07 * sin(t * 2.3 + c.seed), headY: 0.05 * sin(t * 1.7), mouth: chatter(t, c.seed), smile: 0.2, ...(q ? {} : { fly: 0.08 + 0.05 * sin(t * 4), fry: 0.08 + 0.05 * sin(t * 3.3 + 1), flz: 0.04, frz: 0.04 }) });
+    case 'spin': case 'dance': {
+      const s = sin(beat * 0.5), k = abs(sin(beat * 0.5)), lead = smooth(max(0, s) * 1.6), other = smooth(max(0, -s) * 1.6), base = posture({ ...c, posture: 'stand' });
+      if (q) return add(base, { hr: 0.13 * s, hx: 0.045 * s, hw: 0.1 * s, cr: -0.1 * s, cx: 0, hy: -0.03 - 0.035 * abs(sin(beat)), headR: -0.2 * s, headP: -0.07, headY: 0.14 * s, tailS: 0.5, smile: 0.4, squint: 0.35, ...{ fly: 0.17 * lead, flz: 0.1 * lead, flx: 0.05 * lead, flp: 0.5 * lead, fry: 0.17 * other, frz: 0.1 * other, frx: -0.05 * other, frp: 0.5 * other }, squash: 0.025 * k });
+      if (plan === 'upright') return add(base, { hx: 0.05 * s, hr: 0.2 * s, hy: 0.02 * k, headR: -0.14 * s, bly: 0.07 * lead, bry: 0.07 * other, flz: 0.16 + 0.03 * s, fly: 0.24 + 0.12 * s, frz: -0.26 - 0.06 * s, fry: 0.24 - 0.12 * s, smile: 0.4, squint: 0.3, tailS: 0.7, squash: -0.02 * k });
+      return add(base, { hx: 0.05 * s, hr: 0.14 * s, cr: -0.12 * s, hy: -0.03 - 0.03 * abs(sin(beat)), headR: -0.16 * s, hw: 0.3 * s, bly: 0.06 * lead, bry: 0.06 * other, fly: 0.3 + 0.12 * s, fry: 0.3 - 0.12 * s, flx: 0.07, frx: -0.07, smile: 0.4, squint: 0.35, tailS: 0.35 });
+    }
+    case 'wave': {
+      const k = inOut, w = sin(u * 11) * k;
+      if (plan === 'upright') return add(b, { frz: -0.37 * k - 0.05 * w, fry: (0.37 - 0.02 * w) * k, headR: -0.08 * k, headP: -0.05 * k, smile: 0.4 * k, mouth: 0.4 * k * (0.6 + 0.4 * sin(u * 6)) });
+      if (c.small) return add(posture({ ...c, posture: 'stand' }), { // as on her sheet: on three legs, with the open paw beside the cheek
+        flz: (0.5 + 0.045 * w) * k, fly: (0.75 - 0.05 * w) * k, palmL: k, hp: -0.05 * k, headR: (-0.08 + 0.02 * w) * k, headP: -0.05 * k, frz: 0.03 * k, tailS: 0.4 * k, smile: 0.4 * k, mouth: 0.6 * k * (0.75 + 0.25 * sin(u * 6)) });
+      if (flat) return add(posture({ ...c, posture: 'sit' }), { // sits and lifts the front paw forward, beside the cheek; a cat's leg cannot go back over its shoulder
+        flz: (0.31 + 0.06 * w) * k, fly: (0.63 - 0.03 * w) * k, hp: -0.05 * k, headR: 0.07 * k, headP: -0.05 * k, gaze: 0.12 * k, smile: 0.4 * k, mouth: 0.4 * k * (0.6 + 0.4 * sin(u * 6)) });
+      return add(b, { ...raise(c, 'r', (c.posture === 'stand' && q ? 0.42 : 0.5) * k, 0.14 * k + 0.07 * w, 0.2 * k), headR: 0.13 * k, headP: -0.05 * k, cr: 0.07 * k, hx: q ? 0.035 * k : 0, smile: 0.4 * k, mouth: 0.3 * k * (0.6 + 0.4 * sin(u * 6)) });
+    }
+    case 'eat': {
+      const k = inOut, lap = 0.5 + 0.5 * sin(t * 9);
+      if (flat) return add(posture({ ...c, posture: 'stand' }), { dip: (0.97 + 0.03 * lap) * k, headP: 0.07 * lap * k, headR: 0.02 * sin(t * 1.3) * k, hp: 0.08 * k, arch: 0.1 * k, mouth: 0.4 * lap * k, lid: 0.45 * k, lookY: -0.2 * k, tailP: -0.4 * k, tailS: -0.1 });
+      if (plan === 'upright') return add(b, { fly: (0.4 + 0.012 * lap) * k, flz: -0.07 * k, fry: (0.42 + 0.012 * lap) * k, frz: 0.03 * k, headP: (0.12 + 0.05 * lap) * k, mouth: 0.3 * lap * k, squint: 0.3 * k });
+      if (!q) return add(b, { fly: 0.32 * k, fry: 0.32 * k, flx: -0.15 * k, frx: 0.15 * k, flz: 0.1 * k, frz: 0.1 * k, headP: 0.18 * k, mouth: 0.35 * lap * k, squint: 0.3 * k });
+      return add(posture({ ...c, posture: 'stand' }), { cp: 0.3 * k, sp: 0.2 * k, hp: 0.1 * k, hy: -0.03 * k, np: 0.95 * k, headP: (0.5 + 0.05 * lap) * k, fly: 0, flz: 0.05 * k, frz: 0.05 * k, flx: 0.05 * k, frx: -0.05 * k, mouth: 0.4 * lap * k, lid: 0.3 * k, tailP: -0.2 * k, tailS: 0.15 });
+    }
+    case 'hug': {
+      const k = inOut, s = sin(u * 4.2);
+      return add(b, { headR: (0.32 + 0.1 * s) * k, headP: 0.1 * k, np: 0.12 * k, cp: 0.06 * k, hz: 0.05 * k, lid: 0.92 * k, squint: 0.5 * k, smile: 0.4 * k, blush: 0.9 * k, ...(q ? {} : { flz: 0.2 * k, frz: 0.2 * k, fly: 0.2 * k, fry: 0.2 * k }) });
+    }
+    case 'cheer': {
+      const k = inOut, h = abs(sin(u * 6.5)), base = posture({ ...c, posture: 'stand' });
+      if (c.small) return add(posture({ ...c, posture: 'stand' }), { // her joyful leap: up on the hind legs with both paws open in the air
+        lift: 0.24 * h * k, hp: (-1.08 - 0.05 * h) * k, hz: 0.3 * k, hy: (-0.17 + 0.05 * h) * k, dip: 0.42 * k, arch: 0.15 * k, blz: (0.24 - 0.05 * h) * k, brz: (0.3 - 0.06 * h) * k, bly: 0.03 * h * k, bry: 0.03 * h * k, flz: (0.36 + 0.04 * sin(u * 13)) * k, fly: (1.04 + 0.05 * h) * k, frz: (-0.62 - 0.03 * sin(u * 13)) * k, fry: (0.93 + 0.05 * h) * k, palmL: k, palmR: k, headP: -0.12 * k, mouth: 0.85 * k, smile: 0.5 * k, tailP: -0.3 * k });
+      if (flat) return add(posture({ ...c, posture: 'sit' }), { lift: 0.14 * h * k, squash: (0.05 * h - 0.02) * k, flz: 0.23 * k, fly: (0.6 + 0.08 * h) * k, frz: 0.29 * k, fry: (0.44 + 0.1 * h) * k, hp: -0.07 * k, headP: -0.14 * k, mouth: 0.8 * k, smile: 0.5 * k, squint: 0.2 * k });
+      if (plan === 'upright') return add(base, { lift: 0.13 * h * k, flz: 0.17 * k, fly: (0.36 + 0.05 * h) * k, frz: -0.37 * k, fry: (0.37 + 0.05 * h) * k, headP: -0.1 * k, mouth: 0.75 * k, smile: 0.5, squint: 0.3 * k, tailS: 0.2 });
+      if (q) return add(base, { hp: -0.78 * k, hy: (-0.06 + 0.05 * h) * k, hz: 0.13 * k, sp: -0.12 * k, cp: 0.05 * k, headP: -0.12 * k, lift: 0.1 * h * k, ...raise(c, 'l', (0.66 + 0.1 * h) * k, 0.12 * k, 0.05 * k), ...raise(c, 'r', (0.66 + 0.1 * h) * k, 0.12 * k, 0.05 * k), blz: 0.12 * k, brz: 0.12 * k, mouth: 0.75 * k, smile: 0.5, squint: 0.4 * k, tailP: 0.6 * k, tailS: 0.3 });
+      return add(base, { lift: 0.13 * h * k, fly: (0.5 + 0.05 * h) * k, fry: (0.5 + 0.05 * h) * k, flx: 0.06 * k, frx: -0.06 * k, headP: -0.12 * k, mouth: 0.75 * k, smile: 0.5, squint: 0.4 * k });
+    }
+    case 'laugh': {
+      const k = inOut, h = sin(t * 17);
+      if (c.small) return add(posture({ ...c, posture: 'sit' }), { headP: (-0.16 + 0.03 * h) * k, squash: 0.014 * h * k, hp: -0.05 * k, mouth: (0.74 + 0.16 * h) * k, lid: 0.9 * k, squint: k, smile: 0.6 * k, blush: 0.45 * k, headR: 0.08 * sin(t * 2.4) * k, flz: 0.1 * k, fly: (0.27 + 0.012 * h) * k, frz: 0.2 * k, fry: (0.25 - 0.012 * h) * k }); // sits and holds the belly
+      return add(b, { headP: (-0.2 + 0.035 * h) * k, cp: -0.05 * k, squash: 0.012 * h * k, mouth: (0.68 + 0.2 * h) * k, lid: 0.86 * k, squint: k, smile: 0.6 * k, blush: 0.5 * k, headR: 0.08 * sin(t * 2.4) * k });
+    }
+    case 'cry': {
+      const k = inOut, h = max(0, sin(t * 8));
+      return add(b, { headP: 0.24 * k, np: 0.1 * k, squash: -0.012 * h * k, smile: -1.4 * k, mouth: (0.3 + 0.18 * h) * k, lid: 0.22 * k, squint: 0.3 * k, brow: k, earP: 0.85 * k, tear: k, tailP: -0.4 * k, ...(q ? {} : { fly: 0.34 * k, fry: 0.34 * k, flx: -0.09 * k, frx: 0.09 * k, flz: 0.06 * k, frz: 0.06 * k }) });
+    }
+    case 'surprise': {
+      const k = inOut, j = sin(Math.PI * clamp(u / 0.35, 0, 1));
+      if (c.small) { const up = smooth((u - 0.3) / 0.25) * k, face = { mouth: 0.75 * k, mRound: k, smile: -0.4 * k, lid: -0.34 * k, earP: -0.25 * k, headP: -0.1 * k, tailS: -0.2 }; // jumps up, then paws on the cheeks, or on all fours when she stands
+        return c.posture === 'sit' ? add(b, { ...face, lift: 0.1 * j, squash: 0.05 * j, flz: 0.17 * up, fly: 0.62 * up, frz: 0.02 * up, fry: 0.62 * up }) : add(b, { ...face, lift: 0.19 * j, hy: 0.03 * j - 0.02 * up, hz: -0.05 * up, arch: 0.35 * k, flz: 0.22 * j + 0.04 * up, fly: 0.12 * j, frz: 0.12 * j + 0.05 * up, fry: 0.07 * j, blz: -0.05 * j, brz: -0.14 * j, bly: 0.04 * j, bry: 0.07 * j, frp: 0.5 * j, flp: 0.5 * j, tailP: 0.1 * k, tailF: 0.4 * sin(u * 12) * k }); }
+      return add(b, { lift: 0.13 * j, headP: -0.13 * k, cp: -0.06 * k, mouth: 0.6 * k, smile: -0.5 * k, lid: -0.3 * k, earP: -0.3 * k, squash: 0.05 * j, tailP: 0.3 * k, tailS: -0.2, ...(q ? {} : { fly: 0.24 * k, fry: 0.24 * k, flx: 0.04 * k, frx: -0.04 * k }) });
+    }
+    default: return b; // only for Kunju or Chikku, see chick.ts and chikku.ts
+  }
+}
+
+const MOOD: Record<Mood, Partial<Pose>> = {
+  happy: { smile: 0.4, lid: 0.03 }, calm: { smile: -0.2 }, cheeky: { smile: 0.45, brow: -0.35, lid: 0.24, squint: 0.35, headR: 0.09 },
+  sad: { smile: -1.35, lid: 0.14, brow: 0.9, earP: 0.6, headP: 0.12, tailP: -0.3 }, surprised: { lid: -0.25, smile: -0.35, earP: -0.2 }, sleepy: { brow: 0.3, lid: 0.5, smile: -0.2, headP: 0.1, earP: 0.25 },
+};
+export function finish(p: Pose, mood: Mood | undefined, t: number, seed: number): Pose {
+  const r = mood ? add(p, MOOD[mood]) : { ...p } as Pose;
+  // blinking, at uneven but repeatable moments
+  const slot = 3.1, n = floor((t + seed) / slot), at = 0.4 + 2.2 * (abs(sin(n * 91.7 + seed * 13)) % 1), x = (t + seed) - n * slot - at;
+  const blink = max(0, 1 - abs(x - 0.08) / 0.08) * clamp((t - 0.3) / 0.2, 0, 1); // the opening picture has open eyes
+  r.lid = min(1, lerp(r.lid, 1, smooth(blink * 1.4)));
+  // now and then one ear twitches or the tip of the tail flicks (drawn characters)
+  const flick = (every: number, k: number, long: number) => { const m = floor((t + seed * k) / every), y = (t + seed * k) - m * every - (every - long) * (abs(sin(m * 57.3 + seed * k)) % 1); return y > 0 && y < long ? [sin((y / long) * Math.PI) * sin((y / long) * TAU * 1.5 + 0.6), m] : [0, m]; };
+  const [e, side] = flick(2.3, 1.7, 0.36), [f] = flick(1.9, 2.9, 0.9); if (side % 2) r.earL += e; else r.earR += e; r.tailF += 0.45 * f;
+  return r;
+}
