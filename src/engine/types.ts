@@ -19,7 +19,7 @@ export interface Shot {
   angle: 'front' | 'frontleft' | 'frontright' | 'left' | 'right';
   height: 'low' | 'eye' | 'high';
   move: 'still' | 'follow' | 'push' | 'pull' | 'orbit';
-  custom?: { pos: [number, number, number]; look: [number, number, number] }; // framed by hand
+  custom?: { pos: [number, number, number]; look: [number, number, number]; tall?: boolean }; // framed by hand, in the tall picture or the wide one
 }
 export interface Scene { id: string; set: SetKey; duration: number; fade: boolean; actors: Actor[]; shots: Shot[] }
 export interface AudioClip { id: string; name: string; asset: string; start: number; offset: number; duration: number; length: number; volume: number; mouths: CharKey[] }
@@ -28,6 +28,10 @@ export type Kind = '2d' | '3d';
 export interface Project { version: 1; kind?: Kind; id: string; name: string; fps: number; width: number; height: number; scenes: Scene[]; audio: AudioClip[]; cues: Cue[] }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
+/** The two shapes of a picture: wide for YouTube, tall for Reels and Shorts. A project's width and height say which it has. */
+export type Shape = 'wide' | 'tall';
+export const SHAPES: Record<Shape, { width: number; height: number }> = { wide: { width: 1280, height: 720 }, tall: { width: 720, height: 1280 } };
+export const shapeOf = (p: { width: number; height: number }): Shape => (p.height > p.width ? 'tall' : 'wide');
 export const totalDuration = (p: Project) => p.scenes.reduce((s, c) => s + c.duration, 0);
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

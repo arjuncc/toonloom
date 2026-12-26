@@ -87,9 +87,9 @@ export class Stage {
 
 export function subtitles(ctx: CanvasRenderingContext2D, p: Project, t: number) {
   const cue = p.cues.find(c => t >= c.start && t < c.end); if (!cue?.text.trim()) return;
-  const { width: w, height: h } = ctx.canvas, size = h * 0.052, lh = size * 1.42;
+  const { width: w, height: h } = ctx.canvas, tall = h > w, size = tall ? w * 0.07 : h * 0.052, lh = size * 1.42;
   ctx.font = `700 ${size}px "Baloo Chettan 2", "Nirmala UI", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const lines: string[] = [];
-  for (const para of cue.text.split('\n')) { let line = ''; for (const word of para.split(/\s+/)) { const next = line ? line + ' ' + word : word; if (line && ctx.measureText(next).width > w * 0.86) { lines.push(line); line = word; } else line = next; } lines.push(line); }
-  lines.forEach((l, i) => { const y = h * 0.945 - (lines.length - 0.5 - i) * lh; ctx.strokeStyle = 'rgba(18,24,16,.92)'; ctx.lineWidth = size * 0.24; ctx.strokeText(l, w / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(l, w / 2, y); });
+  for (const para of cue.text.split('\n')) { let line = ''; for (const word of para.split(/\s+/)) { const next = line ? line + ' ' + word : word; if (line && ctx.measureText(next).width > w * (tall ? 0.8 : 0.86)) { lines.push(line); line = word; } else line = next; } lines.push(line); }
+  lines.forEach((l, i) => { const y = h * (tall ? 0.8 : 0.945) - /* above the buttons and the caption that Reels and Shorts put over the picture */ (lines.length - 0.5 - i) * lh; ctx.strokeStyle = 'rgba(18,24,16,.92)'; ctx.lineWidth = size * 0.24; ctx.strokeText(l, w / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(l, w / 2, y); });
 }

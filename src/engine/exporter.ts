@@ -2,7 +2,7 @@
 // a slow computer only makes the export slower, never jerky.
 import { loadAll, loudness } from './audio';
 import type { Stage } from './stage';
-import { totalDuration, type Project } from './types';
+import { shapeOf, totalDuration, type Project } from './types';
 
 /** Not canvas.toBlob: browsers hold that back to one picture a second when the tab is not in front. */
 function jpeg(canvas: HTMLCanvasElement) {
@@ -13,13 +13,15 @@ function jpeg(canvas: HTMLCanvasElement) {
   return new Blob([bytes], { type: 'image/jpeg' });
 }
 export interface Exported { url: string; path: string; size: number }
-export async function exportVideo(stage: Stage, p: Project, height: number, progress: (done: number, total: number) => void, signal: AbortSignal): Promise<Exported> {
+/** size: the short side of the picture, so 1080 is 1920 x 1080 wide and 1080 x 1920 tall. */
+export const pixels = (p: { width: number; height: number }, size: number) => { const k = size / Math.min(p.width, p.height); return { width: Math.round((p.width * k) / 2) * 2, height: Math.round((p.height * k) / 2) * 2 }; };
+export async function exportVideo(stage: Stage, p: Project, size: number, progress: (done: number, total: number) => void, signal: AbortSignal): Promise<Exported> {
   await Promise.all([loadAll(p), document.fonts.load('700 40px "Baloo Chettan 2"', 'കാത്തു A')]);
-  const canvas = document.createElement('canvas'); canvas.height = height; canvas.width = Math.round((height * p.width) / p.height / 2) * 2;
+  const canvas = document.createElement('canvas'); Object.assign(canvas, pixels(p, size));
   const ctx = canvas.getContext('2d')!, seconds = totalDuration(p), frames = Math.max(1, Math.round(seconds * p.fps)), loud = loudness(p);
   const post = async (path: string, body?: BodyInit) => { const r = await fetch('/api/export/' + path, { method: 'POST', body }), d = await r.json(); if (!r.ok) throw new Error(d.error); return d; };
   const audio = p.audio.filter(a => a.start < seconds).map(a => ({ asset: a.asset, start: a.start, offset: a.offset, duration: Math.min(a.duration, seconds - a.start), volume: a.volume }));
-  const { id } = await post('start', JSON.stringify({ name: p.name, fps: p.fps, frames, audio }));
+  const { id } = await post('start', JSON.stringify({ name: shapeOf(p) === 'tall' ? 'reel ' + p.name : p.name, fps: p.fps, frames, audio }));
   try {
     let sending: Promise<unknown> = Promise.resolve();
     for (let i = 0; i < frames; i++) {

@@ -115,9 +115,43 @@ function clearAngle(scene: Scene, me: Actor, az: number, D: number, times: numbe
   for (let n = 1; n <= 24 && least > 0; n++) for (const q of [az - Math.sign(az || 1) * n * 0.07, az + Math.sign(az || 1) * n * 0.07]) { if (Math.abs(q) > 1.35) continue; const c = cover(q); if (c < least - 0.02) { least = c; best = q; } }
   return best;
 }
+/** A tall picture has no room for a whole row of friends. It shows whoever is doing something: standing still when their whole part fits, gliding along with them when it does not. */
+interface Track { t0: number; step: number; x: number[]; r: number[]; part: number[]; z: number; top: number }
+const tracks = new WeakMap<Shot, Track>();
+function tallTrack(scene: Scene, shot: Shot, cast: Actor[], t0: number, t1: number, aspect: number): Track {
+  const had = tracks.get(shot); if (had) return had;
+  const one = cast.length === 1, step = 0.1, n = Math.max(2, Math.ceil((t1 - t0) / step) + 1), lo: number[] = [], hi: number[] = []; let top = 0, z = 0, count = 0;
+  const near = (a: Actor, q: number) => Math.abs(spotAt(a, scene, q).x) < 4.2; // on the way in, someone counts once they are nearly on stage
+  for (let i = 0; i < n; i++) {
+    const q = Math.min(t0 + i * step, t1 - 0.01), on = (a: Actor) => a.clips.find(c => q >= c.start - 0.2 && q < c.start + c.duration);
+    let who = one ? cast : cast.filter(a => on(a) && near(a, q));
+    if (!who.length) { // nobody is busy: stay with who was last, or wait for who is first
+      const here = cast.filter(a => near(a, q)), by = (here.length ? here : cast).map(a => { const past = a.clips.filter(c => c.start + c.duration <= q).map(c => q - c.start - c.duration), soon = a.clips.filter(c => c.start > q).map(c => 50 + c.start - q); return { a, d: Math.min(1e3, ...past, ...soon) }; }).sort((p, k) => p.d - k.d);
+      who = by.filter(o => o.d <= by[0].d + 0.4).map(o => o.a);
+    }
+    if (!one) for (const a of [...who]) { const mate = cast.find(o => o.id === on(a)?.face); if (mate && !who.includes(mate) && near(mate, q)) who.push(mate); } // and the friend they turn to
+    let l = 1e9, h = -1e9;
+    for (const a of who) { const p = bodyAt(a, scene, q), head = headAt(a, scene, q), s = head.s, w = (a.char === 'kunju' ? 0.92 : a.char === 'chikku' ? 1.08 : 0.62) * s, x = clamp(p.x, -3.9, 3.9), hx = clamp(head.x, -4.3, 4.3); const tail = CUBS.has(DESIGNS[a.char].key) ? 0.95 * s : w, right = head.x >= p.x; l = Math.min(l, x - (right ? tail : w), hx - 0.46 * s); h = Math.max(h, x + (right ? w : tail), hx + 0.46 * s); top = Math.max(top, head.y + 0.55 * s); z += p.z; count++; }
+    lo.push(l); hi.push(h);
+  }
+  // when the next one to act stands somewhere else, the picture cuts to them, as between two shots
+  const cuts = [0]; for (let i = 1; i < n; i++) if ((lo[i] > hi[i - 1] + 0.1 || hi[i] < lo[i - 1] - 0.1) && i - cuts[cuts.length - 1] >= 10 && n - i >= 10) cuts.push(i);
+  const room = (w: number) => (w / 2 / aspect) * 1.12, least = Math.max(one ? 1.6 : 2.3, (top / 2) * 1.3), x: number[] = [], r: number[] = [], part: number[] = [];
+  cuts.forEach((from, c) => {
+    const l = lo.slice(from, cuts[c + 1] ?? n), h = hi.slice(from, cuts[c + 1] ?? n), m = l.length, L = Math.min(...l), H = Math.max(...h);
+    if (room(H - L) <= (one ? 2.7 : 3.4)) { for (let i = 0; i < m; i++) { x.push((L + H) / 2); r.push(Math.max(least, room(H - L))); part.push(c); } return; }
+    // glide: the edges reach out a little before they are needed and come back a little after, all of it smoothed
+    const W = 8, V = 5, reach = (v: number[], f: (...q: number[]) => number) => v.map((_, i) => f(...v.slice(Math.max(0, i - V), i + V + 1))), soft = (v: number[]) => v.map((_, i) => { let s = 0, k = 0; for (let d = -W; d <= W; d++) { const w = 1 + Math.cos((d / (W + 1)) * Math.PI); s += w * v[clamp(i + d, 0, m - 1)]; k += w; } return s / k; });
+    const a = soft(reach(l, Math.min)), b = soft(reach(h, Math.max)); for (let i = 0; i < m; i++) { x.push((a[i] + b[i]) / 2); r.push(Math.max(least, room(b[i] - a[i]))); part.push(c); }
+  });
+  const track = { t0, step, x, r, part, z: z / count, top }; tracks.set(shot, track); return track;
+}
 export function evaluateCamera(scene: Scene, t: number, aspect: number): CameraState {
   const shot = shotAt(scene, t);
-  if (shot?.custom) return { ...shot.custom, fov: FOV };
+  const tall = aspect < 1;
+  if (shot?.custom) { // framed in the other shape: step back so the sides are not lost, or come closer again
+    const { pos, look, tall: was = false } = shot.custom, k = was === tall ? 1 : tall ? 1.5 : 1 / 1.5; return { pos: pos.map((v, i) => (i === 1 ? Math.max(0.15, look[1] + (v - look[1]) * k) : look[i] + (v - look[i]) * k)) as CameraState['pos'], look, fov: FOV };
+  }
   const next = [...scene.shots].filter(s => shot && s.start > shot.start).sort((a, b) => a.start - b.start)[0];
   const t0 = shot?.start ?? 0, t1 = Math.min(next?.start ?? scene.duration, scene.duration), k = clamp((t - t0) / Math.max(t1 - t0, 0.01), 0, 1);
   const framing = shot?.framing ?? 'wide', move = shot?.move ?? 'still', all = framing === 'wide' || framing === 'group' || shot?.target === 'all';
@@ -127,7 +161,11 @@ export function evaluateCamera(scene: Scene, t: number, aspect: number): CameraS
   const set = scene.set, bounds = (SETS as any)[set].bounds;
   const from = ((ANGLES as any)[shot?.angle ?? 'front'].deg * Math.PI) / 180;
   let look: [number, number, number], r: number, watch: number[] | null = null;
-  if (framing === 'wide' || !cast.length) { look = [...WIDE[set].look]; r = WIDE[set].r; if (move === 'follow' && cast.length) look[0] = clamp(cast.reduce((s, a) => s + spotAt(a, scene, t).x, 0) / cast.length, -3, 3); }
+  if (tall && shot && cast.length && framing !== 'close' && framing !== 'medium') {
+    const q = tallTrack(scene, shot, cast, t0, t1, aspect), at = clamp((t - q.t0) / q.step, 0, q.x.length - 1), i = Math.floor(at), n = q.part[i + 1] === q.part[i] ? i + 1 : i, near = lerp(q.r[i], q.r[n], at - i); r = framing === 'wide' ? Math.max(near, WIDE[set].r * 1.25) : near;
+    look = [lerp(q.x[i], q.x[n], at - i), q.top / 2 + Math.max(0, r - 1.8) * 0.15, q.z]; if (cast.length === 1 && Math.max(...q.x) - Math.min(...q.x) < 0.01) watch = [t0, lerp(t0, t1, 0.25), lerp(t0, t1, 0.5), lerp(t0, t1, 0.75), t1 - 0.01];
+  }
+  else if (framing === 'wide' || !cast.length) { look = [...WIDE[set].look]; r = WIDE[set].r * (tall ? 1.4 : 1); if (move === 'follow' && cast.length) look[0] = clamp(cast.reduce((s, a) => s + spotAt(a, scene, t).x, 0) / cast.length, -3, 3); }
   else {
     // frame everything the subject does during the shot, unless the camera follows
     const marks = cast.flatMap(a => a.clips.flatMap(c => [c.start, c.start + c.duration / 2, c.start + c.duration])).filter(q => q > t0 && q < t1);
@@ -141,7 +179,7 @@ export function evaluateCamera(scene: Scene, t: number, aspect: number): CameraS
     }
     look = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
     const halfH = (hi[1] - lo[1]) / 2, halfW = Math.hypot(hi[0] - lo[0], (hi[2] - lo[2]) * 0.5) / 2 / aspect;
-    r = Math.max(halfH, halfW) * (framing === 'close' ? 1.22 : 1.3);
+    r = tall ? Math.max(halfH * 1.22, halfW * 1.12) : Math.max(halfH, halfW) * (framing === 'close' ? 1.22 : 1.3);
   }
   let D = r / Math.tan((FOV * Math.PI) / 360), az = from;
   const e = smooth(k); if (watch && scene.actors.length > 1) az = clearAngle(scene, cast[0], az, D, watch, move === 'orbit');
@@ -153,7 +191,7 @@ export function evaluateCamera(scene: Scene, t: number, aspect: number): CameraS
     }
     const by = right && left ? 0 : left - right; if (Math.abs(by) < 0.34 * half) { look[0] += by * ax; look[2] += by * azz; }
   }
-  if (move === 'push') D *= lerp(1.18, 0.86, e); if (move === 'pull') D *= lerp(0.86, 1.2, e); if (move === 'orbit') az += lerp(-0.35, 0.35, e);
+  if (move === 'push') D *= lerp(1.18, tall ? 0.96 : 0.86, e); if (move === 'pull') D *= lerp(tall ? 0.96 : 0.86, 1.2, e); if (move === 'orbit') az += lerp(-0.35, 0.35, e);
   const el = shot?.height === 'low' ? -0.02 : shot?.height === 'high' ? 0.52 : 0.14;
   const pos: [number, number, number] = [look[0] + Math.sin(az) * Math.cos(el) * D, look[1] + Math.sin(el) * D, look[2] + Math.cos(az) * Math.cos(el) * D];
   if (set === 'room') { pos[0] = clamp(pos[0], -3.05, 3.05); pos[1] = clamp(pos[1], 0.2, 2.9); }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import type { Shape } from '../engine/types';
 /** Line icons on a 24 grid; the player's own buttons are solid. */
 const P: Record<string, string> = {
   plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', undo: 'M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-3', redo: 'M16 5l4 4-4 4M20 9H10a5.500 5.500 0 0 0 0 11h3', left: 'M14.500 6l-6 6 6 6', right: 'M9.500 6l6 6-6 6',
@@ -13,6 +14,8 @@ export function Dialog({ title, close, children, locked, className }: { title: s
   const ref = useRef<HTMLDialogElement>(null); useEffect(() => { ref.current!.showModal(); }, []);
   return <dialog ref={ref} className={className} aria-label={title} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); if (!locked) close(); } }} onCancel={e => { if (e.target !== e.currentTarget) return; e.preventDefault(); if (!locked) close(); }} onClose={e => { if (e.target !== e.currentTarget) return; if (locked) ref.current?.showModal(); else close(); }}><div className="dhead"><h2>{title}</h2>{!locked && <button className="icon" onClick={close} title="Close" aria-label="Close"><Icon n="close" /></button>}</div>{children}</dialog>;
 }
+export const SHAPE_NAMES: Record<Shape, { name: string; about: string }> = { wide: { name: 'YouTube', about: 'Wide picture, 16:9' }, tall: { name: 'Reel / Short', about: 'Tall picture for Instagram Reels and YouTube Shorts, 9:16' } };
+export const ShapeIcon = ({ shape }: { shape: Shape }) => <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">{shape === 'wide' ? <rect x="2.5" y="6.500" width="19" height="11" rx="2" /> : <rect x="6.500" y="2.500" width="11" height="19" rx="2" />}</svg>;
 export const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<string, string>; onChange: (v: T) => void }) {
   return <Field label={label}><select value={value} onChange={e => onChange(e.target.value as T)}>{Object.entries(options).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>;

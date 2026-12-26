@@ -29,12 +29,13 @@ The **2D | 3D** switch at the top left changes the screen. Each screen has its o
 
 ## Make a cartoon
 
+- **YouTube** or **Reel / Short** (top of the window): a wide picture, 16:9, or a tall one, 9:16, for Instagram Reels and YouTube Shorts. The camera finds its own framing for each, so the same cartoon works in both. Switch any time.
 - **Build**: add characters and click actions; *Find an action* searches them by name. (Places show up when there is more than one to pick.) Drag clips on the timeline to move them, drag their ends to change their length.
 - **Write a scene** (top left) opens a window for your text: one short sentence at a time, in English or Malayalam, with spoken words in "quotes". The right side shows at once what was understood and what will be left out. A line that starts with "Scene 2" begins another scene. Choose *Add at the end* or *Replace all scenes*, then *Make animation*. One Undo takes it back.
 - **Camera shot**: choose a close-up, whole body and so on, or press *Frame by hand* and drag the picture.
 - **Subtitle**: type Malayalam or English.
 - **Song or voice**: add your own sound file, and tick whose mouth follows it.
-- **Save video**: 480p, 720p or 1080p.
+- **Save video**: pick *YouTube* or *Reel / Short*, then the quality: 480p, 720p or 1080p. One cartoon can be saved in both sizes; a tall video's file name starts with `reel`.
 
 Space plays and pauses. Ctrl+Z undoes. Delete removes what is selected.
 

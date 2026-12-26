@@ -6,7 +6,7 @@ import { shown, suggestedDuration } from './engine/evaluate';
 import { playGap } from './engine/script';
 import { writtenSpot } from './engine/places';
 import { emptyProject, sampleProject } from './engine/sample';
-import { totalDuration, uid, type ActionClip, type ActionKey, type Actor, type CharKey, type Kind, type Project, type Scene, type SetKey, type Shot, type Spot } from './engine/types';
+import { SHAPES, totalDuration, uid, type ActionClip, type ActionKey, type Actor, type CharKey, type Kind, type Project, type Scene, type SetKey, type Shape, type Shot, type Spot } from './engine/types';
 
 export type Selection = { kind: 'clip' | 'shot' | 'cue' | 'audio' | 'actor' | 'scene'; id: string } | null;
 export type Pick = { kind: 'to' | 'at'; id: string } | null;
@@ -70,7 +70,9 @@ export const undo = () => step('past'), redo = () => step('future');
 export function openProject(q: Project, fresh = false) { const p = q.kind ? q : { ...q, kind: kindOf(q) }; delete parked[kindOf(p)]; lastKey = ''; set({ project: p, past: [], future: [], time: 0, playing: false, sel: null, pick: null, framing: false, saved: 'saved' }); if (fresh) queueSave(); else remember(p); }
 export async function loadProject(id: string) { const r = await fetch('/api/projects/' + id); if (!r.ok) throw new Error('That project could not be opened'); const p = await r.json(); if (!SCREENS.includes(kindOf(p))) throw new Error(`The ${KINDS[kindOf(p)].name} screen is switched off for now`); openProject(p); }
 export async function start() { for (const id of [localStorage.getItem('last'), localStorage.getItem('last-' + HOME)]) if (id) try { await loadProject(id); return; } catch { /* try the next one, then the sample */ } openProject(sampleProject(), true); }
-export const newProject = async () => { await flushSave(); openProject(emptyProject(kindOf(get().project)), true); };
+export const newProject = async () => { await flushSave(); const { project: p } = get(); openProject({ ...emptyProject(kindOf(p)), width: p.width, height: p.height }, true); }; // a new one keeps the shape of the picture
+/** Wide for YouTube, tall for Reels and Shorts. The camera finds its own framing for each. */
+export const setShape = (shape: Shape) => edit(p => { Object.assign(p, SHAPES[shape]); });
 
 // ---------------------------------------------------------------- finding things
 export const findScene = (p: Project, id: string) => p.scenes.find(s => s.id === id);

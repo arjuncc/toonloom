@@ -34,3 +34,14 @@ w.compare = async (char: string, refs: string[], views: any[], cols = 3) => {
   }
   document.getElementById('sheet')?.remove(); out.id = 'sheet'; out.style.cssText = 'position:fixed;left:0;top:0;width:100%;z-index:9'; document.body.append(out); return 'ok';
 };
+// Draws a whole story as a strip of frames, tall by default: reel('Minnu runs to the middle.', 24)
+import { buildScenes } from './engine/script';
+import { SHAPES } from './engine/types';
+import * as samples from './engine/sample';
+w.samples = samples;
+w.reel = (story: string, n = 24, shape: 'tall' | 'wide' = 'tall', from = 0, to = 1, cols = shape === 'tall' ? 8 : 5) => {
+  const p: Project = { version: 1, kind: '2d', id: 'x', name: 'x', fps: 24, ...SHAPES[shape], audio: [], ...buildScenes(readStory(story, '2d').script) }, all = p.scenes.reduce((s, q) => s + q.duration, 0);
+  const tw = Math.floor(1280 / cols), th = Math.round((tw * p.height) / p.width), k = document.createElement('canvas'), x = k.getContext('2d')!, out = document.createElement('canvas'), o = out.getContext('2d')!; k.width = p.width * 0.75; k.height = p.height * 0.75; out.width = tw * cols; out.height = th * Math.ceil(n / cols); o.font = 'bold 13px sans-serif';
+  for (let i = 0; i < n; i++) { const t = all * (from + ((to - from) * (i + 0.5)) / n), X = (i % cols) * tw, Y = Math.floor(i / cols) * th; stage.draw(x, p, t); o.drawImage(k, X, Y, tw - 2, th - 2); o.fillText(t.toFixed(1), X + 4, Y + 14); }
+  document.getElementById('sheet')?.remove(); out.id = 'sheet'; out.style.cssText = 'position:fixed;left:0;top:0;width:100%;z-index:9;background:#222'; document.body.append(out); return all;
+};

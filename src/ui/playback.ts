@@ -2,7 +2,7 @@
 import { Player, loadSound, loudness } from '../engine/audio';
 import { headAt, evaluateCamera, type CameraState } from '../engine/evaluate';
 import { Stage } from '../engine/stage';
-import { totalDuration } from '../engine/types';
+import { shapeOf, totalDuration } from '../engine/types';
 import { edit, findShot, get, here, set, useStore } from '../store';
 
 export let stage: Stage | undefined;
@@ -18,7 +18,7 @@ export function attach(canvas: HTMLCanvasElement) {
     raf = requestAnimationFrame(tick); if (hold) return; const s = get();
     if (s.playing) { const end = totalDuration(s.project), t = t0 + (performance.now() - p0) / 1000; if (t >= end) { pause(); set({ time: end }); } else set({ time: t }); }
     if (dirty) {
-      const w = s.playing ? wide : 1280; if (canvas.width !== w) { canvas.width = w; canvas.height = (w * 9) / 16; }
+      const long = s.playing ? wide : 1280, short = (long * 9) / 16, tall = shapeOf(s.project) === 'tall', w = tall ? short : long, h = tall ? long : short; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       dirty = false; draw();
       if (s.playing) { const now = performance.now(), gap = now - last; last = now; slow = gap < 250 ? slow * 0.9 + gap * 0.1 : slow; if (slow > 37 && wide > 640) { wide -= 160; slow = 30; } } // smooth motion matters more than sharpness while playing
     }
@@ -44,14 +44,14 @@ const bodies = () => { const { scene, local } = here(); return scene.actors.map(
 const gap = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 let pivot: number[] | null = null; // the character that turning and zooming are about
 export function startFraming() {
-  pause(); const { scene, local } = here(), c = structuredClone(evaluateCamera(scene, local, 16 / 9)); free.cam = c;
+  pause(); const { scene, local } = here(), c = structuredClone(evaluateCamera(scene, local, get().project.width / get().project.height)); free.cam = c;
   // Turn around the character nearest the middle of the picture. Moving the pivot along the line of sight leaves the picture unchanged.
   const L = gap(c.look, c.pos), d = c.look.map((q, i) => (q - c.pos[i]) / L); let best = Infinity, far = L; pivot = null;
   for (const b of bodies()) { const k = b.reduce((n, q, i) => n + (q - c.pos[i]) * d[i], 0), off = gap(b, c.pos.map((q, i) => q + d[i] * k)) / k; if (k > 0.7 && off < best) { best = off; far = k; pivot = b; } }
   c.look = c.pos.map((q, i) => q + d[i] * far) as typeof c.look; set({ framing: true, pick: null });
 }
 export function stopFraming(saveTo?: string) {
-  const c = free.cam; if (saveTo && c) edit(p => { const f = findShot(p, saveTo); if (f) f.shot.custom = { pos: c.pos, look: c.look }; });
+  const c = free.cam; if (saveTo && c) edit(p => { const f = findShot(p, saveTo); if (f) f.shot.custom = { pos: c.pos, look: c.look, tall: shapeOf(p) === 'tall' }; });
   free.cam = null; set({ framing: false });
 }
 /** Turn, slide or zoom the hand-held camera. */
