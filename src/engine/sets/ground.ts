@@ -1,4 +1,6 @@
 // Height of the walkable surface in each set. No drawing here, so timing code can use it.
+import { branchTop, onBranch } from '../orchard';
+import { deckHeight } from '../river';
 import type { SetKey } from '../types';
 
 const h2 = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -17,6 +19,8 @@ export const STEPS = [{ x: -0.75, z: -0.15, y: 0.4, rx: 0.95, rz: 0.62 }, { x: -
 export const DOOR = { x: -0.45, z: -1.35, y: 1.2, w: 0.62 };
 
 export function groundHeight(set: SetKey, x: number, z: number): number {
+  if (set === 'mango') return onBranch(z) ? branchTop(x) : 0;
+  if (set === 'river') return deckHeight(x);
   if (set === 'room' || set === 'garden') return 0;
   let y = land(x, z);
   if (set === 'meadow') { if (Math.hypot(x - BRANCH.x, z - BRANCH.z) < BRANCH.r) y = Math.max(y, BRANCH.y); }

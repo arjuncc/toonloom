@@ -2,7 +2,7 @@
 // All numbers are picture dots of that drawing: the puppy looks left and the nearest sole stands on y = 752.
 import type { Pose } from './pose';
 import { clamp, lerp, smooth } from './types';
-import { INK, FUR, SHADE, SKIN, GROUND, MIDDLE, trace, area, points, ink, inside, along, dim, type P, type Pen } from './flatpen';
+import { INK, FUR, SHADE, SKIN, WHITE, GROUND, MIDDLE, trace, area, points, ink, inside, along, dim, type P, type Pen } from './flatpen';
 import { joint, tube, type SideTools } from './flatside';
 import { bitten, boxBack, boxFront, skid, wag, wool, CARD, RIM } from './flatprops';
 
@@ -89,7 +89,7 @@ export function eye(c: Pen, e: Eye, o: Pose, flip: number) {
 }
 
 /** The mouth, at rest and for every sound of speech, after the lip-sync sheet. */
-function mouth(c: Pen, o: Pose, f: number) {
+export function pupMouth(c: Pen, o: Pose, f: number) {
   const open = clamp(o.mouth, 0, 1), round = clamp(o.mRound, 0, 1), w = clamp(o.mWide, 0, 1), teeth = clamp(o.mTeeth, 0, 1), sm = clamp(o.smile, -1.1, 1.3), X = lerp(191, 242, f), Y = 322, cave = 'rgb(84,34,32)', tongue = 'rgb(233,140,136)', WHITE = 'rgb(253,250,243)', fold = 'rgb(222,197,170)';
   if (round > 0.5) { // a small round mouth
     const a = (9 + 12 * open) * lerp(1.35, 1, (round - 0.5) * 2), b = 6 + 27 * open, y = 324 + b * 0.92, ring = () => c.ellipse(X, y, a, b, 0, 0, 7);
@@ -138,7 +138,7 @@ export function pupHead(c: Pen, o: Pose, t: number, flip: number, side: number, 
   for (const [d, s] of EYES) { const e = {} as Eye; for (const k in d) e[k as keyof Eye] = lerp(d[k as keyof Eye], s[k as keyof Eye], f); eye(c, e, o, flip); }
   const b = clamp(o.brow, -1, 1), rise = -clamp(-o.lid, 0, 0.35) * 26 + clamp(o.lid, 0, 1) * 5 + o.squint * 1.5; // sad: the inner ends go up; cheeky: they go down
   const L = lerp(0, 22, f), R = lerp(0, 9, f); ink(c, [[124 + L, 158 + b * 7 + rise], [134 + L, 149 + b * 2 + rise], [147 + L, 146 - b * 2 + rise], [161 + L, 153 - b * 12 + rise]], 5, 0.5, 0.5, DEEP); ink(c, [[285 + R, 153 - b * 12 + rise], [298 + R, 147 - b * 2 + rise], [312 + R, 150 + b * 2 + rise], [327 + R, 163 + b * 7 + rise]], 5, 0.5, 0.5, DEEP);
-  mouth(c, o, f);
+  pupMouth(c, o, f);
   // the nose
   c.save(); c.translate(nx, 283); c.scale(lerp(1, 1.03, f), 1); const snout: P[] = [[-31, -8], [-24, -19], [-4, -22], [20, -20], [31, -9], [28, 3], [14, 17], [0, 24], [-14, 17], [-27, 4]]; c.beginPath(); trace(c, snout, true); c.fillStyle = 'rgb(66,50,44)'; c.fill();
   inside(c, () => trace(c, snout, true), () => { area(c, [[-23, -10], [-14, -16], [4, -18], [20, -15], [24, -9], [4, -5]], 'rgb(130,111,97)'); oval(c, -15, 4, 6.4, 6.6, 'rgb(42,30,27)'); oval(c, 15, 5, 6.4, 6.6, 'rgb(42,30,27)'); ink(c, [[-1, -3], [-1, 22]], 2.4, 0.4, 0, 'rgb(42,30,27)'); }); c.beginPath(); trace(c, snout, true); c.strokeStyle = 'rgb(58,34,26)'; c.lineWidth = 4; c.stroke(); c.restore();
@@ -151,7 +151,7 @@ export function pupHead(c: Pen, o: Pose, t: number, flip: number, side: number, 
 // ---------------------------------------------------------------- the tail
 const CURL = [-46, -64, -97, -129, -160, -193, -227, -255], STREAM = [-14, -20, -28, -38, -50, -62, -74, -84], REST = [58, 88, 128, 165, 180, 184, 184, 180], OUT = [16, 30, 38, 42, 42, 38, 32, 21, 4], IN = [22, 30, 38, 41, 38, 33, 27, 19, 4];
 /** The plume. It wags from its root and the loose end follows a moment later. rush: it streams out behind; down: it lies on the ground. */
-export function plume(c: Pen, root: V, o: Pose, t: number, lean: number, rush: number, down = 0, floor = 1e9) {
+export function plume(c: Pen, root: V, o: Pose, t: number, lean: number, rush: number, down = 0, floor = 1e9, pen = LW) {
   const rad = Math.PI / 180, mid: V[] = [root]; const beat = t * 13;
   for (let i = 0; i < 8; i++) { const wave = o.tailS * 0.3 * Math.sin(beat - i * 0.42) * (0.55 + 0.1 * i) * (1 - 0.75 * down), a = lerp(lerp(CURL[i], STREAM[i], rush), REST[i], down) * rad + lean - o.tailP * 0.55 - o.tailC * 0.22 * i + wave + (i > 3 ? o.tailF * 0.12 * (i - 3) : 0), l = 33; mid.push([mid[i][0] + Math.cos(a) * l, Math.min(mid[i][1] + Math.sin(a) * l, floor)]); }
   const fine = points(mid as P[], 6), n = fine.length - 1; // s: -1 the hollow side, 1 the outer side
@@ -166,7 +166,7 @@ export function plume(c: Pen, root: V, o: Pose, t: number, lean: number, rush: n
     c.beginPath(); trace(c, [at(0, 0.9), ...jag(0.02, 0.42, u => lerp(0.4, -0.4, u / 0.42), 3), at(0.6, -0.86), ...rim(0.6)]); c.closePath(); c.fillStyle = 'rgb(198,144,92)'; c.fill();
     c.beginPath(); trace(c, [at(0, 0.1), at(0.12, -0.15), at(0.26, -0.45), at(0.46, -0.84), ...rim(0.5)]); c.closePath(); c.fillStyle = 'rgba(150,97,60,.6)'; c.fill();
   });
-  ink(c, edge, LW); return at(0.4, 0);
+  ink(c, edge, pen); return at(0.4, 0);
 }
 
 // ---------------------------------------------------------------- the body
@@ -178,7 +178,7 @@ const SADDLE: P[] = [[410, 360], [450, 350], [488, 360], [505, 375], [518, 387],
 const RUMP: P[] = [[534, 379, 1], [545, 371], [552, 350], [600, 370], [640, 410], [672, 450], [672, 524], [650, 521], [630, 515], [612, 495, 1], [615, 508, 1], [600, 495], [588, 475], [578, 449, 1], [590, 457, 1], [580, 438], [562, 420, 1], [583, 424, 1], [565, 408], [540, 392, 1], [545, 388, 1]];
 /** Paws standing at (0, 0): the outline from the instep round the toes to the heel, and the lines between the toes. */
 const PAWS = { front: { edge: [[-41, -57], [-55, -50], [-64, -31], [-60, -13], [-44, -3], [-20, 0], [5, 0], [25, -5], [39, -20], [46, -50]] as P[], toes: [[[-38, -40], [-48, -22], [-45, -5]], [[-3, -36], [-12, -18], [-9, -2]]] as P[][] }, back: { edge: [[-35, -46], [-44, -30], [-45, -17], [-36, -6], [-18, -1], [-3, 0], [15, -5], [32, -19], [39, -46]] as P[], toes: [[[-24, -35], [-30, -21], [-25, -6]], [[4, -38], [1, -21], [8, -8]]] as P[][] } };
-export interface Limb { mid: V[]; w: number[]; foot: V; a: number; front: boolean; far: boolean; palm: number; up: number; bent?: { wrist: V; tilt: number }; raised?: boolean }
+export interface Limb { mid: V[]; w: number[]; foot: V; a: number; front: boolean; far: boolean; palm: number; up: number; bent?: { wrist: V; tilt: number }; raised?: boolean; /** The paw only so large (1 is the usual size), when something else is drawn over it. */ small?: number }
 
 // a paw that hangs from a bent wrist, after "Excited / gasping talk" on the close-up sheet: the back of the paw, three round toes; (0, 0) is the wrist
 const HANG = { edge: [[-4, -38], [-22, -37], [-40, -28], [-60, -8], [-77, 17], [-83, 36], [-79, 50], [-69, 55, 1], [-62, 69], [-46, 77], [-26, 74, 1], [-13, 79], [4, 76], [17, 65], [29, 46]] as P[], back: [[36, 20], [30, -14]] as P[], toes: [[[-54, 20], [-66, 36], [-69, 56]], [[-17, 32], [-28, 51], [-26, 75]]] as P[][] };
@@ -200,13 +200,14 @@ function bentArm(c: Pen, m: Limb) {
 export function limb(c: Pen, m: Limb, only: 'line' | 'fill' | 'all' = 'all', trunk?: () => void, open = 1, depth: (p: P) => number = p => p[1]) {
   if (m.bent) { if (only !== 'line') bentArm(c, m); return; }
   const fine = points(m.mid as P[], 12), n = fine.length - 1, wide = (i: number) => { const g = (i / n) * (m.w.length - 1), j = Math.min(Math.floor(g), m.w.length - 2); return lerp(m.w[j], m.w[j + 1], smooth(g - j)) / 2; };
-  const kind = PAWS[m.front ? 'front' : 'back'], z = m.far ? 0.92 : 1, put = (p: P[]): P[] => p.map(q => { const v = turn([q[0] * z, q[1] * z] as V, -m.a); return [m.foot[0] + v[0], m.foot[1] + v[1], q[2]] as P; }), hand = m.palm > 0.5, end = fine[n], up = Math.atan2(end[1] - fine[n - 6][1], end[0] - fine[n - 6][0]);
+  const kind = PAWS[m.front ? 'front' : 'back'], z = (m.far ? 0.92 : 1) * (m.small ?? 1), put = (p: P[]): P[] => p.map(q => { const v = turn([q[0] * z, q[1] * z] as V, -m.a); return [m.foot[0] + v[0], m.foot[1] + v[1], q[2]] as P; }), hand = m.palm > 0.5, end = fine[n], up = Math.atan2(end[1] - fine[n - 6][1], end[0] - fine[n - 6][0]);
   const at = (u: number, v: number): V => [end[0] + (Math.cos(up) * u - Math.sin(up) * v) * 3.7, end[1] + (Math.sin(up) * u + Math.cos(up) * v) * 3.7], ring = (x: V, r: number) => disc(c, x[0], x[1], r);
   const [L, R] = tube(m.mid, m.w), k = L.length - 1, tufts = (m.front ? [0.5, 0.72, 0.93] : [0.42]).map((u, i): P[] => { const j = Math.round(u * k), p = L[j], a = L[Math.max(0, j - 3)], b = L[Math.min(k, j + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: V = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], s = 12 - i; return [[p[0] - d[0] * s * 1.6, p[1] - d[1] * s * 1.6], [p[0] + d[0] * s * 0.9 - d[1] * -s * 0.1 + d[1] * s * 0.75, p[1] + d[1] * s * 0.9 - d[0] * s * 0.75], [p[0] + d[0] * s * 0.2 - d[1] * s, p[1] + d[1] * s * 0.2 + d[0] * s]]; });
   const shape = () => { fine.forEach((p, i) => ring([p[0], p[1]], wide(i))); if (!m.far) for (const q of tufts) { const s = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]), w = s < 0 ? q : [q[0], q[2], q[1]]; w.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); } if (hand) { ring(at(7, 0), 46); for (const v of [-8.4, 0, 8.4]) ring(at(v ? 15.5 : 18.5, v), 20); } else trace(c, put(kind.edge), true); };
   if (only !== 'fill') { c.beginPath(); shape(); c.strokeStyle = INK; c.lineWidth = LW * 2; c.lineJoin = 'round'; c.stroke(); if (only === 'line') return; }
   const shaded = m.far && m.up < 0.5; c.beginPath(); shape(); c.fillStyle = shaded ? SKIN.far : FUR; c.fill();
   c.save(); c.beginPath(); shape(); c.clip();
+  if (SKIN.socks) { const y = m.foot[1] - (m.front ? 62 : 74); c.beginPath(); c.moveTo(-3000, y); for (let i = 0; i < 60; i++) c.lineTo(m.foot[0] - 180 + i * 6, y + (i % 2 ? 7 : -5)); c.lineTo(5000, y); c.lineTo(5000, 5000); c.lineTo(-3000, 5000); c.closePath(); c.fillStyle = WHITE; c.fill(); }
   dim(c, () => { if (shaded) area(c, [[fine[0][0] - 90, fine[0][1] - 60], [fine[0][0] + 90, fine[0][1] - 60], [R[Math.floor(k * 0.55)][0] + 60, R[Math.floor(k * 0.55)][1]], [L[Math.floor(k * 0.5)][0], L[Math.floor(k * 0.5)][1] + 12, 1], [fine[Math.floor(n * 0.52)][0], fine[Math.floor(n * 0.52)][1] - 4, 1], [R[Math.floor(k * 0.52)][0] - 40, R[Math.floor(k * 0.52)][1] + 8]] as P[], 'rgb(238,224,208)'); else ink(c, L.slice(Math.floor(k * (m.front ? 0.3 : 0.1))).filter((_, i) => i % 3 === 0), 26, 0.5, 0.2, SHADE); }); if (!hand) along(c, put(kind.edge.slice(3)), 15, SHADE);
   c.restore();
   if (hand) { const pad = (x: V, a: number, b: number) => { c.beginPath(); c.ellipse(x[0], x[1], a * 3.7, b * 3.7, up, 0, 7); c.fillStyle = PAD; c.fill(); c.strokeStyle = 'rgb(140,72,66)'; c.lineWidth = 2.2; c.stroke(); }; pad(at(5, 0), 4.6, 6); for (const v of [-8.6, -3.1, 3.1, 8.6]) pad(at(Math.abs(v) > 5 ? 13.2 : 17.8, v), 2.7, 2.1); }

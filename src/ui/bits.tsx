@@ -16,7 +16,7 @@ export function Dialog({ title, close, children, locked, className }: { title: s
 }
 export const SHAPE_NAMES: Record<Shape, { name: string; about: string }> = { wide: { name: 'YouTube', about: 'Wide picture, 16:9' }, tall: { name: 'Reel / Short', about: 'Tall picture for Instagram Reels and YouTube Shorts, 9:16' } };
 export const ShapeIcon = ({ shape }: { shape: Shape }) => <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">{shape === 'wide' ? <rect x="2.5" y="6.500" width="19" height="11" rx="2" /> : <rect x="6.500" y="2.500" width="11" height="19" rx="2" />}</svg>;
-export const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+export const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string | false }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<string, string>; onChange: (v: T) => void }) {
   return <Field label={label}><select value={value} onChange={e => onChange(e.target.value as T)}>{Object.entries(options).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>;
 }

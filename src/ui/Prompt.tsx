@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ACTIONS, CHARACTERS, isOn, KINDS, SETS } from '../../shared/catalog.mjs';
-import { CHIKKU_STORY, FRIENDS_STORY, MINNU_STORY, KUNJU_STORY, MITTU_STORY } from '../engine/sample';
+import { CHIKKU_STORY, FRIENDS_STORY, MUMS_STORY, MINNU_STORY, KUNJU_STORY, MITTU_STORY } from '../engine/sample';
 import { buildScenes, fitScript, readStory, type Script } from '../engine/script';
 import { totalDuration, type CharKey, type Kind, type Project } from '../engine/types';
 import { castOf, edit, get, say, set, useStore } from '../store';
@@ -18,6 +18,7 @@ const EXAMPLES: Record<Kind, [string, string][]> = {
     ['Minnu and Mittu', MITTU_STORY],
     ['Kunju and friends', KUNJU_STORY],
     ['Chikku and friends', CHIKKU_STORY],
+    ['Malu and July', MUMS_STORY],
     ...(isOn('kathu2d') ? [['Four friends', FRIENDS_STORY]] as [string, string][] : []),
     ...(isOn('kathu2d') ? [] : [['മലയാളം', 'മിന്നു ഓടി വന്നു. മിന്നു പറഞ്ഞു "ഹായ് കൂട്ടുകാരേ!" കുഞ്ഞു തത്തിത്തത്തി വന്നു. കുഞ്ഞു നിലത്ത് കൊത്തി. മിട്ടു ഓടി വന്നു. മിട്ടു ചിരിച്ചു. കുഞ്ഞു ചിറകടിച്ചു. ചിക്കു ഓടി വന്നു. ചിക്കു കുഴിച്ചു. മിന്നു പൂമ്പാറ്റയുടെ കൂടെ കളിച്ചു. എല്ലാവരും പാടി "ലാ ലാ ലാ!"']] as [string, string][]),
     ...(isOn('kathu2d') ? [['മലയാളം', 'മിന്നു ഓടി വന്നു. മിന്നു പറഞ്ഞു "ഹായ് കൂട്ടുകാരേ!" കാത്തു മുഖം കഴുകി. കിട്ടു ഉരുണ്ടു. അപ്പു ചിരിച്ചു. മിന്നു പൂമ്പാറ്റയുടെ കൂടെ കളിച്ചു. എല്ലാവരും പാടി "ലാ ലാ ലാ!"']] as [string, string][] : []),

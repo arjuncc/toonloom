@@ -4,6 +4,7 @@
 // What the numbers of a pose mean for Kunju is written at the top of flatchick.ts.
 import { jumpAir, pace, pounceAir, skidOf, type Ctx } from './actions';
 import { mix, pose, type Pose } from './pose';
+import { HOP } from './toys';
 import { clamp, lerp, smooth, type ActionKey } from './types';
 
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor, PI } = Math;
@@ -113,6 +114,17 @@ function moved(a: ActionKey, c: Ctx): Pose {
     }
     case 'flap': { // stands tall and beats the wings; the feet leave the grass a little
       const f = beat(u, 3.8), h = max(0, beat(u - 0.06, 1.9)) * smooth((u - 0.3) / 0.3) * k; return add(up(), { hp: -0.13 * k, hy: 0.018 * k - 0.02 * f * k, sp: 0.03 * k, lift: 0.09 * h, headP: 0.03 * k, flop: 0.3 * k + 0.2 * f * k, tailP: -0.12 * f * k, blp: 0.7 * h, brp: 0.7 * h, blz: 0.03 * h, brz: -0.03 * h, smile: 0.7, mouth: 0.6 * k, lid: 0 }, wings(k, 0.25 + 0.95 * f, -0.12, -0.8 * beat(u - 0.05, 3.8)));
+    }
+    case 'splash': { // little jumps on the spot, both feet down together
+      const f = u / HOP - floor(u / HOP), on = u < floor((dur - 0.02) / HOP) * HOP ? 1 : 0, s = sin(PI * clamp((f - 0.12) / 0.88, 0, 1)) * on, land = (1 - smooth(f / 0.16)) * smooth(u / 0.2); return add(up(), { lift: 0.2 * s, hy: -0.07 * land, headP: -0.05 * s, squash: 0.02 * s - 0.03 * land, flop: 0.4 * s, tailP: 0.15 * land, smile: 1, mouth: 0.75, lid: 0.9 * smooth((s - 0.6) / 0.3), squint: 1, bly: 0.05 * s, bry: 0.05 * s, blp: -0.3 * s, brp: -0.3 * s }, wings(0.9, 0.2 + 0.7 * s, 0.05)); }
+    case 'kick': { // one foot swings back and pushes, the wings keep the balance
+      const back = smooth(u / 0.28) * (1 - smooth((u - 0.32) / 0.16)), push = smooth((u - 0.34) / 0.16) * (1 - smooth((u - 0.78) / 0.35)), h = back + push; return add(up(), { aim: 0.7 * h, blz: -0.14 * back + 0.4 * push, bly: 0.08 * back + 0.15 * push, blp: 0.5 * back - 0.7 * push, hz: 0.06 * push, hp: 0.1 * back - 0.2 * push, headP: 0.06 * h, lookY: -0.3 * k, hr: -0.06 * h, hx: -0.03 * h, flop: 0.25 * push, smile: 0.7, mouth: 0.5 * push }, wings(0.75 * h, 0.1 + 0.3 * push, -0.1));
+    }
+    case 'clear': { // the beak takes hold of a twig, lifts it and throws it aside with a flick of the head; or it sticks, and the wings beat while the feet push
+      if (c.stuck) { const d = smooth(u / 0.4) * smooth((dur - u) / 0.35), tug = max(0, sin((u - 0.55) * TAU * 1.15)) * smooth((u - 0.5) / 0.15) * smooth((dur - u) / 0.3); return add(up(), tipped(0.8 * d - 0.22 * tug), { aim: d, hz: -0.1 * tug, lid: 0.8 * tug, squint: tug, mouth: 0.12 * d, hr: 0.05 * sin(u * 16) * tug, brow: -0.6 * d, flop: 0.4 * tug, blush: 0.5 * tug }, wings(0.95 * d, 0.1 + 0.55 * abs(sin(u * 13)) * tug, -0.2)); }
+      const d = smooth(u / 0.42) * (1 - smooth((u - 0.64) / 0.3)), h = smooth((u - 0.62) / 0.3) * (1 - smooth((u - 1.14) / 0.2)), f = smooth((u - 1.05) / 0.14) * (1 - smooth((u - 1.3) / 0.35)); return add(up(), tipped(0.92 * d), { aim: max(d, h, f), hp: -0.12 * h - 0.22 * f, headP: 0.1 * h - 0.32 * f, hz: -0.03 * f, lookY: -0.3 * d + 0.3 * f, flop: 0.3 * f, tailP: 0.15 * f, smile: 0.6 * k, mouth: 0.14 * h + 0.55 * f, lift: 0.05 * bump((u - 1.1) / 0.3) }, wings(0.4 * h + 0.95 * f, 0.1 + 0.6 * f, -0.1)); }
+    case 'stop': { // a small hop, and both feet are against the ball
+      const hop = bump(u / 0.36), on = smooth((u - 0.2) / 0.16) * smooth((dur - u) / 0.3); return add(up(), { aim: 0.8 * on, lift: 0.1 * hop, blz: 0.2 * on, brz: 0.17 * on, bly: 0.07 * on, bry: 0.05 * on, blp: -0.7 * on, brp: -0.7 * on, hz: -0.07 * on, hy: -0.05 * on, hp: -0.16 * on, headP: 0.14 * on, lookY: -0.2 * on, flop: 0.4 * hop, tailP: 0.2 * on, smile: 0.9, mouth: 0.6 * on }, wings(0.9 * max(hop, on), 0.2 + 0.25 * hop, 0.1));
     }
     case 'shake': { // fluffs up and shakes from the head to the tail
       const on = hold(u, 0.12, dur - 0.45, 0.18, 0.25), w = beat(u, 6.4), w2 = beat(u - 0.05, 6.4), w3 = beat(u - 0.1, 6.4); return add(up(), { headR: 0.24 * w * on, hr: 0.1 * w2 * on, hw: 0.12 * w2 * on, squash: -0.035 * on, hy: -0.03 * on, flopS: -0.55 * w * on, flop: 0.35 * on, tailF: 1.3 * w3 * on, lid: on, squint: 0.7 * on, dip: 0.25 * on, smile: 0.4 }, wingL(0.85 * on, -0.5 + 0.35 * w2, 0.15), wingR(0.85 * on, -0.5 - 0.35 * w2, 0.15));

@@ -5,11 +5,12 @@ import { ACTIONS, CHARACTERS, HOME, KINDS, SCREENS, SETS, isOn, kindOf as kindOf
 import { shown, suggestedDuration } from './engine/evaluate';
 import { playGap } from './engine/script';
 import { writtenSpot } from './engine/places';
+import { AFLOAT, MOOR } from './engine/river';
 import { emptyProject, sampleProject } from './engine/sample';
-import { SHAPES, totalDuration, uid, type ActionClip, type ActionKey, type Actor, type CharKey, type Kind, type Project, type Scene, type SetKey, type Shape, type Shot, type Spot } from './engine/types';
+import { SHAPES, totalDuration, uid, type ActionClip, type ActionKey, type Actor, type CharKey, type Kind, type Project, type Scene, type SetKey, type Shape, type Shot, type Spot, type ThingKey } from './engine/types';
 
-export type Selection = { kind: 'clip' | 'shot' | 'cue' | 'audio' | 'actor' | 'scene'; id: string } | null;
-export type Pick = { kind: 'to' | 'at'; id: string } | null;
+export type Selection = { kind: 'clip' | 'shot' | 'cue' | 'audio' | 'actor' | 'scene' | 'thing'; id: string } | null;
+export type Pick = { kind: 'to' | 'at' | 'spot'; id: string } | null;
 interface State {
   project: Project; past: Project[]; future: Project[]; time: number; playing: boolean; sel: Selection; pick: Pick;
   framing: boolean; saved: 'saved' | 'saving' | 'unsaved' | 'failed'; note: { text: string; bad?: boolean } | null;
@@ -73,6 +74,7 @@ export async function start() { for (const id of [localStorage.getItem('last'), 
 export const newProject = async () => { await flushSave(); const { project: p } = get(); openProject({ ...emptyProject(kindOf(p)), width: p.width, height: p.height }, true); }; // a new one keeps the shape of the picture
 /** Wide for YouTube, tall for Reels and Shorts. The camera finds its own framing for each. */
 export const setShape = (shape: Shape) => edit(p => { Object.assign(p, SHAPES[shape]); });
+export const showSubtitles = (on: boolean) => edit(p => { p.hideSubtitles = on ? undefined : true; });
 
 // ---------------------------------------------------------------- finding things
 export const findScene = (p: Project, id: string) => p.scenes.find(s => s.id === id);
@@ -80,7 +82,8 @@ export const sceneStart = (p: Project, id: string) => { let t = 0; for (const s 
 export function findClip(p: Project, id: string) { for (const scene of p.scenes) for (const actor of scene.actors) { const clip = actor.clips.find(c => c.id === id); if (clip) return { scene, actor, clip }; } }
 export function findShot(p: Project, id: string) { for (const scene of p.scenes) { const shot = scene.shots.find(s => s.id === id); if (shot) return { scene, shot }; } }
 export function findActor(p: Project, id: string) { for (const scene of p.scenes) { const actor = scene.actors.find(a => a.id === id); if (actor) return { scene, actor }; } }
-const exists = (p: Project, s: NonNullable<Selection>) => ({ clip: () => findClip(p, s.id), shot: () => findShot(p, s.id), actor: () => findActor(p, s.id), scene: () => findScene(p, s.id), cue: () => p.cues.find(c => c.id === s.id), audio: () => p.audio.find(a => a.id === s.id) })[s.kind]();
+export function findThing(p: Project, id: string) { for (const scene of p.scenes) { const thing = scene.things?.find(q => q.id === id); if (thing) return { scene, thing }; } }
+const exists = (p: Project, s: NonNullable<Selection>) => ({ clip: () => findClip(p, s.id), shot: () => findShot(p, s.id), actor: () => findActor(p, s.id), scene: () => findScene(p, s.id), thing: () => findThing(p, s.id), cue: () => p.cues.find(c => c.id === s.id), audio: () => p.audio.find(a => a.id === s.id) })[s.kind]();
 export function here() { const { project: p, time } = get(); let start = 0; for (let i = 0; i < p.scenes.length; i++) { const s = p.scenes[i]; if (time < start + s.duration - 1e-6 || i === p.scenes.length - 1) return { scene: shown(s), start, local: Math.min(time - start, s.duration) }; start += s.duration; } throw new Error('no scene'); }
 export const r2 = (v: number) => Math.round(v * 20) / 20;
 
@@ -114,10 +117,12 @@ export function addAction(action: ActionKey, char?: CharKey) {
     }
   }
   const next = i >= 0 ? list[i] : undefined, from = writtenSpot(actor, start), travels = Boolean((ACTIONS as any)[action].travels) && action !== 'jump';
-  const to = travels ? { x: from.x > 0.6 ? Math.max(from.x - 2.4, -2.6) : Math.min(from.x + 2.4, 2.6), z: from.z } : undefined;
+  const branch = (SETS as any)[scene.set].spots.branch, to = action === 'climb' && branch ? { x: branch.x, z: branch.z } : travels ? { x: from.x > 0.6 ? Math.max(from.x - 2.4, -2.6) : Math.min(from.x + 2.4, 2.6), z: from.z } : undefined;
   let duration = r2(suggestedDuration(action, from, to, actor.char)); if (next) duration = Math.max(0.4, Math.min(duration, r2(next.start - start)));
   const clip: ActionClip = { id: uid(), action, start, duration, to };
-  edit(p => { const sc = findScene(p, scene.id)!; sc.actors.find(a => a.id === actor.id)!.clips.push(clip); grow(p, sc, start + duration); });
+  const needs = ({ kick: 'ball', stop: 'ball', wand: 'bubblekit', blow: 'bubblekit', splash: 'puddle', catch: 'bubbles', longleaf: 'longleaf', guide: 'boat', flower: 'boat', clear: 'leafheap' } as Partial<Record<ActionKey, ThingKey>>)[action], side = from.x > 2 ? -1 : 1, step = needs === 'puddle' ? 0 : needs === 'bubbles' ? 1.4 : actor.char === 'kunju' ? 0.55 : needs === 'bubblekit' ? 1.05 : 1; // what the action is done with comes along, unless it is there already
+  const thing = needs && !scene.things?.some(q => q.kind === needs || (needs === 'bubbles' && q.kind === 'bubblekit')) && !(needs === 'bubbles' && scene.bubbles) ? { id: uid(), kind: needs, ...(needs === 'boat' ? (action === 'guide' ? AFLOAT : MOOR) : { x: r2(from.x + side * step), z: r2(from.z + (step ? 0.05 : -0.05)) }) } : undefined; if (needs === 'boat') clip.face = 'boat'; else if (thing && step) clip.face = side > 0 ? 'right' : 'left'; else if (needs === 'leafheap') clip.face = 'camera'; else if (needs === 'ball') clip.face = 'ball'; else if (needs === 'bubbles') clip.face = 'bubble';
+  edit(p => { const sc = findScene(p, scene.id)!; if (thing) sc.things = [...(sc.things ?? []), thing]; sc.actors.find(a => a.id === actor.id)!.clips.push(clip); grow(p, sc, start + duration); });
   set({ sel: { kind: 'clip', id: clip.id }, time: sceneStart(get().project, scene.id) + Math.min(start + 0.02, scene.duration + 99), playing: false });
 }
 export function setDestination(id: string, to: Spot) {
@@ -125,6 +130,12 @@ export function setDestination(id: string, to: Spot) {
   edit(p => { const { scene, actor, clip } = findClip(p, id)!; clip.to = to; const want = r2(suggestedDuration(clip.action, writtenSpot(actor, clip.start), to, actor.char)), next = actor.clips.filter(c => c.start > clip.start).sort((a, b) => a.start - b.start)[0];
     const extra = next ? clip.start + want - next.start : 0; if (extra > 0) for (const c of actor.clips) if (c.start > clip.start) c.start = r2(c.start + extra); // later actions wait their turn
     clip.duration = want; grow(p, scene, Math.max(...actor.clips.map(c => c.start + c.duration))); }, 'to' + id);
+}
+/** Puts a bush, a rock or something else to hide behind into the scene: in front of the chosen friend when nothing else stands there. */
+export function addThing(kind: ThingKey) {
+  const { scene, local } = here(), s = get(), taken = scene.things ?? [], chosen = s.sel?.kind === 'actor' ? s.sel.id : s.sel?.kind === 'clip' ? findClip(s.project, s.sel.id)?.actor.id : undefined, actor = scene.actors.find(a => a.id === chosen), me = actor && writtenSpot(actor, local);
+  const x = [...(me ? [r2(me.x)] : []), 1.8, -1.8, 0, 3.4, -3.4, 5].find(v => !taken.some(q => Math.abs(q.x - v) < 1.2)) ?? 0, z = me && x === r2(me.x) ? r2(Math.min(me.z + 0.5, 2)) : 0.8, id = uid();
+  edit(p => { const q = findScene(p, scene.id)!; q.things = [...(q.things ?? []), { id, kind, x, z, ...(kind === 'boat' ? MOOR : kind === 'channel' ? { x: -3.5, z: 2, long: 7, flow: { level: 0.7 } } : kind === 'butterfly' ? { x: 0.6 } : kind === 'flowerbed' ? { x: Math.max(-2.6, Math.min(2.6, x)), z: 0.9, wilt: 0 } : {}) }]; }); set({ sel: { kind: 'thing', id } });
 }
 export function addShot() {
   const { scene, local } = here(), s = get(), actor = s.sel?.kind === 'actor' ? findActor(s.project, s.sel.id)?.actor : s.sel?.kind === 'clip' ? findClip(s.project, s.sel.id)?.actor : undefined;
@@ -138,7 +149,7 @@ export function addCue() {
   const cue = { id: uid(), start, end: r2(Math.min(start + 2.5, end, next?.start ?? 1e9)), text: '' }; edit(p => { p.cues.push(cue); }); set({ sel: { kind: 'cue', id: cue.id } });
 }
 export function addScene() {
-  const { scene } = here(), blank = emptyProject().scenes[0]; blank.set = scene.set; blank.fade = true;
+  const { scene } = here(), blank = emptyProject().scenes[0]; blank.set = scene.set; blank.fade = true; if (scene.things) blank.things = scene.things.map(q => ({ ...q, id: uid() }));
   blank.actors = scene.actors.map(a => ({ ...structuredClone(a), id: a.char + '-' + uid(), clips: [] })); blank.shots[0].framing = 'wide';
   const after = sceneStart(get().project, scene.id) + scene.duration;
   edit(p => { p.scenes.splice(p.scenes.findIndex(s => s.id === scene.id) + 1, 0, blank); shift(p, after, blank.duration); }); set({ sel: { kind: 'scene', id: blank.id }, time: after + 0.01 });
@@ -157,6 +168,7 @@ export function remove(sel: Selection = get().sel) {
   edit(p => {
     if (sel.kind === 'clip') { const f = findClip(p, sel.id); if (f) f.actor.clips = f.actor.clips.filter(c => c.id !== sel.id); }
     if (sel.kind === 'actor') { const f = findActor(p, sel.id); if (f) { f.scene.actors = f.scene.actors.filter(a => a.id !== sel.id); for (const s of f.scene.shots) if (s.target === sel.id) s.target = 'all'; for (const a of f.scene.actors) for (const c of a.clips) if (c.face === sel.id) c.face = undefined; } }
+    if (sel.kind === 'thing') { const f = findThing(p, sel.id); if (f) f.scene.things = f.scene.things!.filter(q => q.id !== sel.id); }
     if (sel.kind === 'shot') { const f = findShot(p, sel.id); if (f) f.scene.shots = f.scene.shots.filter(s => s.id !== sel.id); }
     if (sel.kind === 'cue') p.cues = p.cues.filter(c => c.id !== sel.id); if (sel.kind === 'audio') p.audio = p.audio.filter(a => a.id !== sel.id);
     if (sel.kind === 'scene') { const a = sceneStart(p, sel.id), d = findScene(p, sel.id)!.duration; p.cues = p.cues.filter(c => c.start < a - 1e-6 || c.start >= a + d - 1e-6); shift(p, a + d, -d); p.scenes = p.scenes.filter(s => s.id !== sel.id); }

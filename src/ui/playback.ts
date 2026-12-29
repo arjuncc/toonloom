@@ -1,6 +1,7 @@
 // Drives the preview: one stage, one clock, sound alongside.
 import { Player, loadSound, loudness } from '../engine/audio';
 import { headAt, evaluateCamera, type CameraState } from '../engine/evaluate';
+import { picOf } from '../engine/orchard';
 import { Stage } from '../engine/stage';
 import { shapeOf, totalDuration } from '../engine/types';
 import { edit, findShot, get, here, set, useStore } from '../store';
@@ -23,8 +24,8 @@ export function attach(canvas: HTMLCanvasElement) {
       if (s.playing) { const now = performance.now(), gap = now - last; last = now; slow = gap < 250 ? slow * 0.9 + gap * 0.1 : slow; if (slow > 37 && wide > 640) { wide -= 160; slow = 30; } } // smooth motion matters more than sharpness while playing
     }
   };
-  tick(); document.fonts.load('700 40px "Baloo Chettan 2"', 'കാ A').then(redraw);
-  return () => { cancelAnimationFrame(raf); off(); };
+  tick(); document.fonts.load('700 40px "Baloo Chettan 2"', 'കാ A').then(redraw); window.addEventListener('picture-ready', redraw);
+  return () => { cancelAnimationFrame(raf); off(); window.removeEventListener('picture-ready', redraw); };
 }
 /** Fades are left out while paused, so there is always something to work on. */
 export function draw() { if (!ctx || !stage) return; const s = get(); stage.draw(ctx, s.project, Math.min(s.time, totalDuration(s.project) - 1e-3), loudness(s.project), s.framing ? free.cam ?? undefined : undefined, s.playing); }
@@ -56,7 +57,7 @@ export function stopFraming(saveTo?: string) {
 }
 /** Turn, slide or zoom the hand-held camera. */
 export function nudge(kind: 'turn' | 'slide' | 'zoom', dx: number, dy: number) {
-  const c = free.cam; if (!c) return; const aim = c.look, v = [0, 1, 2].map(i => c.pos[i] - c.look[i]), r = Math.hypot(...v); let az = Math.atan2(v[0], v[2]), el = Math.asin(v[1] / r), R = r;
+  const c = free.cam; if (!c) return; const aim = c.look, v = [0, 1, 2].map(i => c.pos[i] - c.look[i]), r = Math.hypot(...v); if (kind === 'turn' && picOf(here().scene.set)) kind = 'slide'; let az = Math.atan2(v[0], v[2]), el = Math.asin(v[1] / r), R = r;
   if (kind === 'turn') { az -= dx * 0.006; el = Math.min(1.35, Math.max(-0.25, el + dy * 0.005)); }
   if (kind === 'zoom') { const p = pivot, near = p ? Math.min(1, 1.55 / gap(p, c.pos)) : 0; R = Math.min(18, Math.max(0.7, r * Math.max(near, Math.exp(dy * 0.0006)))); if (p) c.look = c.look.map((q, i) => p[i] + (q - p[i]) * (R / r)) as typeof c.look; } // the character keeps its place in the picture
   if (kind === 'slide') { const k = r * 0.00085, m = [-Math.cos(az) * dx * k, dy * k, Math.sin(az) * dx * k]; c.look = c.look.map((q, i) => q + m[i]) as typeof c.look; }

@@ -4,6 +4,7 @@
 // Short calm steps are taken on two legs, anything quick on all fours. What the numbers of a pose mean for Chikku is written at the top of flatchikku.ts.
 import { jumpAir, pace, pounceAir, skidOf, type Ctx } from './actions';
 import { mix, pose, type Pose } from './pose';
+import { HOP } from './toys';
 import { clamp, lerp, smooth, type ActionKey } from './types';
 
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor, PI } = Math;
@@ -85,6 +86,8 @@ export const chikkuAct = (a: ActionKey, c: Ctx): Pose => (c.left && ONE_HAND.has
 function moved(a: ActionKey, c: Ctx): Pose {
   const { u, t, dur } = c, k = smooth(u / 0.28) * smooth((dur - u) / 0.28), b = rest(c), up = (o: Ctx = c) => stand({ ...o, posture: 'stand' }, 0.5), low = (q = 0.5) => down({ ...c, posture: 'stand' }, q);
   switch (a) {
+    case 'count': { // both hands over the eyes, nodding with the numbers; at the end one slips down
+      const peep = smooth((u - dur + 1.15) / 0.25) * (1 - smooth((u - dur + 0.3) / 0.2)), nod = sin(u * 5.6) * (1 - peep); return add(rest(c, 0.1), { headP: (0.07 + 0.04 * nod) * k, headR: 0.06 * sin(u * 2.8) * k, lid: (1 - peep) * k, smile: 0.4 * k, tailF: 0.3 * nod * k }, hand('L', [0.015, 0.47, 0.07, 1.1, -0.3], k), hand('R', [0.015, 0.47 - 0.12 * peep, 0.07, 1.1, -0.3], k)); }
     case 'walk': return walk(c);
     case 'trot': return scurry(c);
     case 'run': return bound(c, 1);
@@ -119,6 +122,14 @@ function moved(a: ActionKey, c: Ctx): Pose {
       const eating = add(stand(c, 0), nibbling(u, 1, bite), { nut: h * lerp(1, 0.62, e) - 1, puff: (0.55 + 0.1 * beat(u, 7.5) * (1 - bite)) * full, headY: 0.35 * look * (floor(v / T) % 2 ? 1 : -1), headP: -0.12 * look, headR: 0.06 * beat(u, 0.6), tailF: 0.15 * beat(u, 0.8), lid: -0.06 }), get = add(low(0), { side: 0.1, hp: 0.12, dip: 0.55, headP: 0.12, hy: -0.03, nut: h, flz: 0.08, frz: 0.08, flx: -0.06, frx: -0.06 }); // nut - 1: the size it has left
       return mix(mix(up(), eating, smooth((u - 0.42) / 0.2) * off), get, d);
     }
+    case 'climb': { // on all fours to the tree and up the bark, upright for a moment where the branch begins, then along it
+      const go = bound(c, c.part === 'run' ? 0.5 : 0.12, 1); if (c.part === 'up') return add(go, { tailP: -0.25, arch: 0.08, headP: -0.12, hz: 0.05 }); if (c.part !== 'top') return go;
+      return add(up(), { headP: -0.06, headY: 0.3 * sin(u * 5), tailF: 0.4 * beat(u, 2), smile: 0.6 });
+    }
+    case 'nudge': { // leans down from the branch and pushes with both hands: twice a little, then once with all its strength; then it watches where the thing goes
+      const s = hold(u, 0.45, 0.62, 0.12, 0.14) + hold(u, 0.9, 1.05, 0.12, 0.14) + 1.35 * hold(u, 1.36, 1.6, 0.1, 0.3), after = smooth((u - 1.7) / 0.3) * k, r = smooth(u / 0.3) * smooth((dur - u) / 0.4);
+      return mix(up(), add(low(0), { side: 0.3, hp: 0.16 + 0.08 * s, dip: 0.3 + 0.12 * s, headP: 0.1 - 0.04 * s, hz: 0.06 * s, flz: 0.05 + 0.16 * s, frz: 0.05 + 0.16 * s, fly: 0.02 - 0.1 * s, fry: 0.02 - 0.1 * s, tailP: 0.15 + 0.15 * s, tailF: 0.3 * beat(u, 1.6), lookY: -0.2, smile: 0.4 + 0.6 * after, mouth: 0.4 * after, squint: 0.3 * hold(u, 1.36, 1.6, 0.1, 0.2) }), r);
+    }
     case 'bury': { // digs with both hands, drops the acorn in, pushes the earth over it, pats it, and looks round: has anybody seen it?
       const T = dur / 4.6, w = u / T, dig = hold(w, 0.75, 2.0, 0.12), put = hold(w, 2.15, 2.65, 0.14), push = hold(w, 2.75, 3.65, 0.12), look = hold(w, 3.85, 4.4, 0.12), first = hold(w, 0.05, 0.6, 0.12, 0.14), z = beat(u, 3.6), p = (s: number) => { const q = ((u * 3.6 + (s > 0 ? 0 : 0.5)) % 1 + 1) % 1; return q < 0.5 ? { z: lerp(0.1, -0.1, q * 2), y: -0.0 } : { z: lerp(-0.1, 0.1, q * 2 - 1), y: 0.09 * sin(PI * (q * 2 - 1)) }; }, L = p(1), R = p(-1), pat = push * hold(w, 3.15, 3.65, 0.1), tap = max(0, beat(u, 3)) * pat;
       const base = mix(up(), low(0), smooth((w - 0.55) / 0.2) * (1 - smooth((w - 3.7) / 0.2))); return add(base, nibbling(u, first, 0), { aim: 1, hz: -0.2 * smooth((w - 0.55) / 0.2) * smooth((dur - u) / 0.3), heap: smooth((w - 0.8) / 1.2) * smooth((dur - u) / 0.25), hp: 0.1 * dig + 0.1 * put + 0.05 * push, dip: 0.35 * dig + 0.6 * put + 0.2 * push, headP: 0.1 * put, hr: 0.025 * z * dig, hw: 0.04 * z * dig, nut: hold(w, 0.6, 2.35, 0.05, 0.1) * (1 - first) * (w > 2.05 ? 1 : 0), hy: 0.02 * tap, tailF: 0.5 * z * dig + 0.5 * beat(u, 3) * look, tailP: 0.1 * dig, smile: 0.2, flop: 0.2 * abs(z) * dig, mouth: 0.3 * look, headY: 0.7 * jerk(u, 0.45, 3) * look, lookX: 0.2 * jerk(u, 0.45, 3) * look,
@@ -143,6 +154,28 @@ function moved(a: ActionKey, c: Ctx): Pose {
     case 'cheer': { const w = u * 2.1, q = w - floor(w), h = bump(q * 1.35), d = q > 0.74 ? sin(((q - 0.74) / 0.26) * PI) : 0, f = beat(u, 4.2); return add(up(), { lift: 0.18 * h * k, hy: -0.06 * d * k, sp: -0.06 * k, headP: -0.05 * k, flop: (0.4 * h + 0.3 * d) * k, tailP: 0.18 * d * k - 0.1 * h * k, tailF: 0.2 * f * k, smile: 1, mouth: 0.9 * k, lid: hold(q, 0.12, 0.6, 0.1) * k, squint: 1, blx: 0.05 * h * k, brx: 0.05 * h * k, bly: 0.05 * h * k, bry: 0.05 * h * k, blp: -0.4 * h * k, brp: -0.4 * h * k }, hands([0.25, 0.42 + 0.03 * f, -0.02, 1, 1], k)); }
     case 'laugh': { const h = abs(beat(u, 3.1)) * k, s = beat(u, 1.05); return add(mix(up(), seated(c, 0), smooth(u / 0.3) * smooth((dur - u) / 0.3)), { hp: (-0.12 + 0.05 * h) * k, headP: (-0.12 - 0.08 * h) * k, headR: 0.07 * s * k, bly: 0.05 * h * k, bry: 0.05 * abs(s) * k, flop: 0.2 * h, tailF: 0.2 * s * k, lid: k, squint: 1, smile: 1, mouth: (0.65 + 0.35 * h) * k, tick: 0.9 * k, blush: 0.5 * k }, hands([TUMMY[0], TUMMY[1] + 0.02 * h, TUMMY[2], 0, 0.2], k)); }
     case 'cry': { const h = beat(u, 2.4) * k, r = smooth(sin(u * 1.4) * 3 + 1); return add(rest(c, 0), { sp: 0.1 * k, headP: 0.16 * k + 0.02 * h, hy: -0.02 * k + 0.006 * h, headR: 0.06 * beat(u, 0.5) * k, flop: -0.1 * k, tailP: -0.3 * k, tailB: 0.35 * k, earP: 0.5 * k, lid: 0.16 * k, lookY: -0.3 * k, brow: 1.2 * k, smile: -1.2 * k, mouth: (0.28 + 0.12 * h) * k, tear: k }, hand('L', [CHEEK[0], CHEEK[1] + 0.02 * h, CHEEK[2], 0.9, -0.4], k * r)); }
+    case 'splash': { // little jumps on the spot, both feet down together
+      const f = u / HOP - floor(u / HOP), on = u < floor((dur - 0.02) / HOP) * HOP ? 1 : 0, s = sin(PI * clamp((f - 0.12) / 0.88, 0, 1)) * on, land = (1 - smooth(f / 0.16)) * smooth(u / 0.2); return add(up(), { lift: 0.2 * s, hy: -0.07 * land, headP: -0.05 * s, squash: 0.02 * s - 0.03 * land, flop: 0.4 * s, tailP: 0.15 * land, smile: 1, mouth: 0.75, lid: 0.9 * smooth((s - 0.6) / 0.3), squint: 1, bly: 0.05 * s, bry: 0.05 * s, blp: -0.3 * s, brp: -0.3 * s }, hands([0.24, 0.3 + 0.1 * s, 0.02, 0.8, 1])); }
+    case 'kick': { // both hands swing back and push the ball away
+      const back = smooth(u / 0.28) * (1 - smooth((u - 0.34) / 0.18)), push = smooth((u - 0.38) / 0.17) * (1 - smooth((u - 0.8) / 0.35)), h = back + push; return add(up(), { aim: 0.8 * h, hp: 0.2 * back + 0.36 * push, headP: -0.12 * h, hy: -0.07 * h, lookY: -0.3 * k, tailP: 0.1 * h, flop: 0.2 * push, smile: 0.8, mouth: 0.5 * push }, hands([0, -0.02 * h, -0.02 * back + 0.3 * push, 0.3 * push, 0.4 * push]));
+    }
+    case 'clear': { // bends down, takes a leaf with both hands, lifts it and throws it aside; or it sticks
+      if (c.stuck) { const d = smooth(u / 0.4) * smooth((dur - u) / 0.35), tug = max(0, beat(u - 0.55, 1.15)) * smooth((u - 0.5) / 0.15) * smooth((dur - u) / 0.3); return add(up(), { aim: d, hp: 0.42 * d - 0.3 * tug, hz: -0.1 * tug, headP: -0.14 * d, hy: -0.06 * d, lid: 0.8 * tug, squint: tug, brow: -0.6 * d, tailP: 0.1 * d, tailF: 0.4 * beat(u, 1.6) * d, mouth: 0.2 * d, blush: 0.4 * tug }, hands([0, -0.06 * d, 0.3 * d, 0.3 * d, 0.3 * d])); }
+      const d = smooth(u / 0.42) * (1 - smooth((u - 0.64) / 0.28)), h = smooth((u - 0.62) / 0.28) * (1 - smooth((u - 1.12) / 0.16)), f = smooth((u - 1.04) / 0.15) * (1 - smooth((u - 1.32) / 0.35)); return add(up(), { aim: max(d, h, f), hp: 0.46 * d + 0.06 * h - 0.14 * f, headP: -0.16 * d - 0.08 * f, hy: -0.07 * d, lookY: -0.3 * d - 0.15 * h + 0.3 * f, tailP: 0.12 * d - 0.05 * f, tailF: 0.4 * beat(u, 1.2) * k, flop: 0.25 * f, smile: 0.8 * k, mouth: 0.15 * h + 0.5 * f }, hands([0, -0.08 * d + 0.02 * h + 0.32 * f, 0.3 * d + 0.28 * h + 0.2 * f, 0.3 * d + 0.9 * h + 1.1 * f, 0.3 * h]));
+    }
+    case 'stop': { // facing the ball: both hands hold it. With the back to it: the tail lies low on the grass and stops it, and the head looks round at it
+      if (c.toward) { const r = beat(u, 0.7) * k; return add(up(), { aim: k, hp: (0.24 + 0.02 * r) * k, sp: 0.05 * k, hy: -0.05 * k, headP: -0.2 * k, headR: 0.04 * r, tailP: 0.05 * k, tailF: 0.35 * beat(u, 1.1) * k, smile: 1, mouth: 0.5 * k, flop: 0.1 * k }, hand('L', [0.02, 0.16, 0.3, 0.6, 0.5], k), hand('R', [0.0, 0.03, 0.35, 0.3, 0.5], k)); }
+      return add(up(), { aim: 0.9 * k, tailP: -0.62 * k, tailB: 0.35 * k, tailF: 0.12 * beat(u, 1.3) * k, hy: -0.04 * k, hp: 0.04 * k, headY: (c.left ? 1.25 : -1.25) * k, headP: 0.06 * k, headR: 0.06 * k, lookX: (c.left ? 0.3 : -0.3) * k, lookY: -0.2 * k, smile: 1, mouth: 0.5 * k, flop: 0.1 * k }, hands([0.03, -0.02, 0, 0, 0.2], k));
+    }
+    case 'longleaf': { // bends down for the long leaf, lifts it up and shows it proudly
+      const d = hold(u, 0.16, 0.56, 0.2, 0.4), h = smooth((u - 0.42) / 0.14); return add(mix(add(up(), { aim: 0.8, headP: -0.05, headR: 0.05 * beat(u, 0.8) * (1 - d), tailF: 0.3 * beat(u, 1.1), smile: 1, mouth: 0.15 }, hands([0, 0.02, 0.27, 0.9, 0])), add(low(0), { side: 0.1, hp: 0.12, dip: 0.5, headP: 0.1, hy: -0.03, flz: 0.1, frz: 0.1, smile: 0.6 }), d), { pole: h, poleA: smooth((u - 0.55) / 0.5) - 1 });
+    }
+    case 'guide': { // stays on the grass, lowers the leaf to the boat and pushes it along
+      const d = c.begun ? 1 : smooth((u - 0.2) / 0.7), p = c.begun ? hold(u, 0.45, 2.4, 0.3, 0.6) : hold(u, 0.95, 2.2, 0.25, 0.5); return add(up(), { aim: 1, pole: 1, poleA: d, hp: 0.2 * d + 0.12 * p, sp: 0.05 * d, hy: -0.05 * d, headP: -0.12 * d, lookY: -0.3 * d, tailP: 0.12 * d, tailF: 0.15 * beat(u, 1.2), smile: 0.8, brow: -0.2 * p, mouth: 0.2 }, hands([0, 0.02 - 0.05 * d, 0.27 + 0.04 * p, 0.9 - 0.5 * d, 0]));
+    }
+    case 'umbrella': { // on two legs, with a big leaf held up over the head
+      const p = c.go ? upright(c) : stand(c, 0.3); return add(p, { leaf: smooth((u + 0.3) / 0.3), smile: 0.5, headP: -0.03, tailF: c.go ? 0 : 0.15 * beat(u, 0.8) }, hands([0, 0.02, 0.27, 0.9, 0]), { flx: -0.02, frx: -0.02 }, c.go ? {} : { mouth: 0.1 });
+    }
     case 'surprise': { // jumps with everything thrown out and the tail like a brush, then holds its cheeks
       const j = bump(u / 0.42), g = hold(u, 0.42, dur - 0.3, 0.16, 0.24); return add(mix(rest(c, 0), seated(c, 0), g), { lift: 0.22 * j, hp: -0.12 * j, headP: -0.08 * j, flop: 0.8 * j, lid: -0.3 * k, brow: 0.35 * k, mouth: 0.85 * k, mRound: k, smile: -0.7 * k, headR: 0.02 * beat(u, 7) * g, tick: hold(u, 0.05, 0.9, 0.08, 0.3), fluff: k * (1 - 0.6 * smooth((u - 0.6) / 1.2)), tailP: 0.12 * k, tailF: 0.3 * beat(u, 8) * j, blx: 0.12 * j, brx: 0.12 * j, bly: 0.11 * j, bry: 0.05 * j, blz: 0.1 * j, blp: 0.7 * j, brp: 0.4 * j }, hands([lerp(0.28 * j, CHEEK[0], g), lerp(0.36 * j, CHEEK[1], g), lerp(0, CHEEK[2], g), 0.9 * max(j, g), lerp(j, 0.25, g)])); }
     case 'shy': { const s = sin(u * 1.9); return add(rest(c, 0.1), { headR: (0.14 + 0.03 * s) * k, headP: 0.09 * k, headY: 0.1 * k, hw: (-0.08 + 0.08 * s) * k, sp: 0.05 * k, lookX: 0.35 * k, lookY: 0.1 * k, brow: 0.8 * k, blush: 0.8 * k, lid: 0.08 * k, smile: 0.1 - 0.1 * k, tailF: 0.25 * s * k, tailB: 0.2 * k, earP: 0.25 * k }, hand('L', [0.02, 0.33 + 0.01 * s, 0.075, 1.0, -0.35], k)); }

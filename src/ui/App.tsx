@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { exportVideo, pixels, type Exported } from '../engine/exporter';
 import { KINDS, SCREENS } from '../../shared/catalog.mjs';
 import { SHAPES, shapeOf, totalDuration, type Kind, type Shape } from '../engine/types';
-import { edit, flushSave, get, kindOf, loadProject, newProject, redo, remove, say, set, setShape, start, switchKind, undo, useStore } from '../store';
+import { edit, flushSave, get, kindOf, loadProject, newProject, redo, remove, say, set, setShape, showSubtitles, start, switchKind, undo, useStore } from '../store';
 import { Dialog, Icon, SHAPE_NAMES, ShapeIcon } from './bits';
 import { Inspector } from './Inspector';
 import { Library } from './Library';
@@ -51,7 +51,7 @@ function Open({ close }: { close: () => void }) {
   return <Dialog title="Your animations" close={close}><ul className="projects">{list?.map(p => <li key={p.id}><button onClick={async () => { try { await loadProject(p.id); close(); } catch (e) { say((e as Error).message, true); } }}><b>{p.kind && SCREENS.length > 1 && <i className="tag">{KINDS[p.kind].name}</i>}{p.name || 'Untitled'}</b><small>{new Date(p.modified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</small></button></li>)}{list?.length === 0 && <li>Nothing saved yet.</li>}{!list && <li>Loading…</li>}</ul></Dialog>;
 }
 function Export({ close }: { close: () => void }) {
-  const [size, setSize] = useState(720), [shape, setShape] = useState<Shape>(shapeOf(get().project)), [prog, setProg] = useState<{ n: number; of: number; at: number } | null>(null), [done, setDone] = useState<Exported | null>(null), [error, setError] = useState(''), stop = useRef<AbortController | null>(null), seconds = totalDuration(get().project), dims = (h: number) => { const q = pixels(SHAPES[shape], h); return `${q.width} × ${q.height}`; };
+  const subs = useStore(s => !s.project.hideSubtitles), [size, setSize] = useState(720), [shape, setShape] = useState<Shape>(shapeOf(get().project)), [prog, setProg] = useState<{ n: number; of: number; at: number } | null>(null), [done, setDone] = useState<Exported | null>(null), [error, setError] = useState(''), stop = useRef<AbortController | null>(null), seconds = totalDuration(get().project), dims = (h: number) => { const q = pixels(SHAPES[shape], h); return `${q.width} × ${q.height}`; };
   const go = async () => {
     setError(''); setDone(null); const c = (stop.current = new AbortController()), at = performance.now(); holdPreview(true); setProg({ n: 0, of: 1, at });
     try { setDone(await exportVideo(stage!, { ...get().project, ...SHAPES[shape] }, size, (n, of) => { if (n % 4 === 0 || n === of) setProg({ n, of, at }); }, c.signal)); } catch (e) { if ((e as Error).name !== 'AbortError') setError((e as Error).message); }
@@ -61,9 +61,9 @@ function Export({ close }: { close: () => void }) {
   return <Dialog title="Save as a video" close={close} locked={Boolean(prog)}>
     {done ? <><video src={done.url} controls autoPlay data-shape={shape} /><p>Your video is ready ({(done.size / 1e6).toFixed(1)} MB). It is saved in <code>{done.path}</code></p><div className="dfoot"><button onClick={() => setDone(null)}>Save another size</button><a className="button primary" href={done.url + '?download'} download><Icon n="save" /> Download</a></div></>
       : prog ? <><progress value={prog.n} max={prog.of} /><p>{prog.n >= prog.of ? 'Finishing the file…' : `Drawing frame ${prog.n} of ${prog.of}${left != null ? `, about ${left < 60 ? left + ' seconds' : Math.ceil(left / 60) + ' minutes'} left` : ''}`}</p><p>Keep this window open.</p><div className="dfoot"><button onClick={() => stop.current?.abort()}>Cancel</button></div></>
-        : <><p>{seconds.toFixed(1)} seconds, MP4 with sound and subtitles.</p>
+        : <><p>{seconds.toFixed(1)} seconds, MP4 with sound{subs ? ' and subtitles' : ', without subtitles'}.</p>
           <h3>Made for</h3><div className="sizes two">{(Object.keys(SHAPES) as Shape[]).map(k => <button key={k} aria-pressed={shape === k} onClick={() => setShape(k)}><ShapeIcon shape={k} /><b>{SHAPE_NAMES[k].name}</b><small>{k === 'wide' ? 'Wide, 16:9' : 'Tall, 9:16'}</small></button>)}</div>
           {shape === 'tall' && seconds > 180 && <p className="missed">YouTube Shorts can be 3 minutes at most. This one is {Math.floor(seconds / 60)} min {Math.round(seconds % 60)} s.</p>}
-          <h3>Quality</h3><div className="sizes">{[[480, 'Small', 'Fastest'], [720, 'HD', 'Good for sharing'], [1080, 'Full HD', 'Best picture']].map(([h, n, d]) => <button key={h} aria-pressed={size === h} onClick={() => setSize(h as number)}><b>{n}</b><small>{d}</small><small>{dims(h as number)}</small></button>)}</div>{error && <p className="error">{error}</p>}<div className="dfoot"><button className="primary" onClick={go}><Icon n="save" /> Save video</button></div></>}
+          <h3>Quality</h3><div className="sizes">{[[480, 'Small', 'Fastest'], [720, 'HD', 'Good for sharing'], [1080, 'Full HD', 'Best picture']].map(([h, n, d]) => <button key={h} aria-pressed={size === h} onClick={() => setSize(h as number)}><b>{n}</b><small>{d}</small><small>{dims(h as number)}</small></button>)}</div><label className="check"><input type="checkbox" checked={subs} onChange={e => showSubtitles(e.target.checked)} />Show subtitles</label>{error && <p className="error">{error}</p>}<div className="dfoot"><button className="primary" onClick={go}><Icon n="save" /> Save video</button></div></>}
   </Dialog>;
 }

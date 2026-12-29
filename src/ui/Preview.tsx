@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SETS } from '../../shared/catalog.mjs';
 import { clamp, totalDuration } from '../engine/types';
-import { edit, findActor, get, here, say, sceneStart, set, setDestination, useStore } from '../store';
+import { edit, findActor, findThing, get, here, say, sceneStart, set, setDestination, useStore } from '../store';
 import { Icon, clock } from './bits';
 import { attach, nudge, seek, stage, startFraming, stopFraming, toggle } from './playback';
 
@@ -17,10 +17,10 @@ export function Preview() {
     if (s.pick) {
       const spot = stage.pickGround(x, y); if (!spot) return say('Click on the ground', true);
       const b = (SETS as any)[here().scene.set].bounds, to = { x: Math.round(clamp(spot.x, b.x[0], b.x[1]) * 100) / 100, z: Math.round(clamp(spot.z, b.z[0], b.z[1]) * 100) / 100 };
-      if (s.pick.kind === 'to') setDestination(s.pick.id, to); else { const id = s.pick.id; edit(p => { const f = findActor(p, id); if (f) f.actor.at = to; }); }
+      if (s.pick.kind === 'to') setDestination(s.pick.id, to); else if (s.pick.kind === 'spot') { const id = s.pick.id; edit(p => { const f = findThing(p, id); if (f) Object.assign(f.thing, to); }); } else { const id = s.pick.id; edit(p => { const f = findActor(p, id); if (f) f.actor.at = to; }); }
       set({ pick: null }); return;
     }
-    const id = stage.pickActor(x, y); set({ sel: id ? { kind: 'actor', id } : null });
+    set({ sel: stage.pick(x, y) });
   };
   return <section className="preview" aria-label="Preview">
     <div className="screen">

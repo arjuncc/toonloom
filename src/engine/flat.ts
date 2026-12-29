@@ -9,17 +9,18 @@ import { clamp, lerp, smooth } from './types';
 
 import { drawChick } from './flatchick';
 import { drawChikku } from './flatchikku';
-import { INK, FUR, STRIPE, WHITE, BEIGE, LIGHT, SHADE, SKIN, SKINS, MINNU, CUBS, LINE, K, GROUND, MIDDLE, BOX, ROOMY, dress, mixP, shift, trace, area, points, ink, inside, along, dim, carry, type P, type Pen } from './flatpen';
+import { INK, FUR, STRIPE, WHITE, BEIGE, LIGHT, SHADE, SKIN, SKINS, MINNU, CUBS, MUMS, LINE, K, GROUND, MIDDLE, BOX, ROOMY, dress, mixP, shift, trace, area, points, ink, inside, along, dim, carry, type P, type Pen } from './flatpen';
 import { HEADS } from './flatheads';
 import { drawSquirrel, tail as brush } from './squirrel';
 import { drawSide, ratio } from './flatside';
 import { drawKitten } from './flatkitten';
 import { drawPup, patches, plume, pupHead, PUP } from './flatpup';
 import { drawTurning } from './pupturn';
+import { drawMum } from './flatmum';
 
 const load = (src: string) => new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 /** A head picture in full, half and quarter size, so that small pictures of the character stay smooth. */
-const sizes = (plate: HTMLImageElement | HTMLCanvasElement | null) => plate ? [1, 2, 4].map(k => { const c = document.createElement('canvas'); c.width = plate.width / k; c.height = plate.height / k; const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(plate, 0, 0, c.width, c.height); return c; }) : [];
+const sizes = (plate: HTMLImageElement | HTMLCanvasElement | null) => plate ? [1, 2, 4].map(k => { const c = document.createElement('canvas'); c.width = plate.width / k; c.height = plate.height / k; const x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high'; x.drawImage(plate, 0, 0, c.width, c.height); return c; }) : [];
 
 // ---------------------------------------------------------------- the parts, traced from the picture
 const FRONT: P[] = [[175, 40], [160, 90], [97, 180, 1], [150, 172, 1], [115, 230], [103, 315, 1], [137, 268, 1], [124, 330], [150, 440], [178, 540], [250, 610], [420, 668], [520, 735]];
@@ -90,7 +91,7 @@ function frontLeg(c: Pen, leg: Leg, foot: Paw, top: number[], end: number[], sid
 function tail(c: Pen, o: Pose, t: number, line: P[], thin = 1) {
   const q: P[] = [line[0]]; let r = -o.tailP * 0.7, [x, y] = line[0];
   for (let i = 1; i < line.length; i++) { r += o.tailS * Math.sin(t * 2.6 - i * 0.62) * (0.1 + i * 0.035) - o.tailC * 0.25 + (i > 3 ? o.tailF * 0.2 * (i - 3) : 0); const dx = line[i][0] - line[i - 1][0], dy = line[i][1] - line[i - 1][1], co = Math.cos(r), si = Math.sin(r); x += dx * co - dy * si; y += dx * si + dy * co; q.push([x, y]); }
-  const fine = points(q, 8), n = fine.length - 1, own = SKIN.chub, wide = own ? THICK : TAILW, round = own ? 100 : 96;
+  const fine = points(q, 8), n = fine.length - 1, own = SKIN.chub || !!SKIN.mum, wide = own ? THICK : TAILW, round = own ? 100 : 96;
   const at = (u: number, s: number): P => { const f = clamp(u, 0, 1) * n, i = Math.min(Math.floor(f), n - 1), k = f - i, a = fine[i], b = fine[i + 1], p0 = fine[Math.max(0, i - 2)], p1 = fine[Math.min(n, i + 3)], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, g = clamp(u, 0, 1) * 7, j = Math.min(Math.floor(g), 6), w = lerp(wide[j], wide[j + 1], g - j) * s * thin; return [lerp(a[0], b[0], k) - ((p1[1] - p0[1]) / l) * w, lerp(a[1], b[1], k) + ((p1[0] - p0[0]) / l) * w]; };
   const rows = Array.from({ length: 13 }, (_, i) => i / 12), L = rows.map(u => at(u, -1)), R = rows.map(u => at(u, 1)), e = at(1, 0), a = at(0.96, 0), f = Math.atan2(e[1] - a[1], e[0] - a[0]);
   const cap: P[] = (own ? [-1.45, -0.95, -0.45, 0, 0.45, 0.95, 1.45] : [-1.1, -0.55, 0, 0.55, 1.1]).map(v => [e[0] + Math.cos(f + v) * round * thin, e[1] + Math.sin(f + v) * round * thin] as P), edge: P[] = [...(own ? L.slice(0, -1) : L), ...cap, ...(own ? R.slice(0, -1) : [...R]).reverse()], shape = () => trace(c, edge);
@@ -172,7 +173,7 @@ function drawBody(c: Pen, o: Pose, t: number, flip: number, head: (over?: boolea
   if (l < 0.3 && Math.hypot(N[0], N[1]) < 85) ink(c, go([[832, 435], [847, 530], [845, 586, 1], [826, 562, 1], [830, 612], [812, 645]]), 11 * (1 - Math.hypot(N[0], N[1]) / 90), 0.3, 0.2);
   hind('br', false); if (rests) fluff();
   head();
-  if (over) farLeg(); if (high(N)) nearLeg();
+  if (over) farLeg(); else if (o.cover > 0.02 && high(F)) { c.save(); c.beginPath(); c.ellipse(CX + neck[0], CY + neck[1], 640, 590, 0, 0, 7); c.clip(); farLeg(); c.restore(); } /* both paws over the eyes: the far one is in front of the face too */ if (high(N)) nearLeg();
 }
 
 // ---------------------------------------------------------------- the face, in dots of the head picture
@@ -259,7 +260,7 @@ function mouth(c: Pen, o: Pose) {
 }
 /** Minnu's head picture with what her model sheets add: a white stripe up the forehead and cream fluff in the ears. */
 function blaze(i: HTMLImageElement | null) {
-  if (!i) return null; const d = document.createElement('canvas'); d.width = i.width; d.height = i.height; const c = d.getContext('2d')!, z = i.width / 1344; c.drawImage(i, 0, 0); c.setTransform(z, 0, 0, z, -18 * z, -15 * z);
+  if (!i) return null; const d = document.createElement('canvas'); d.width = i.width; d.height = i.height; const c = d.getContext('2d', { willReadFrequently: true })!, z = i.width / 1344; c.drawImage(i, 0, 0); c.setTransform(z, 0, 0, z, -18 * z, -15 * z);
   for (const p of [[[524, 380], [564, 380], [572, 530], [536, 530]], [[640, 520], [690, 388], [742, 384], [712, 510], [668, 544]]] as P[][]) area(c, p, MINNU.fur); // the two small marks make room
   area(c, [[466, 852], [500, 806], [512, 730], [520, 650], [530, 590, 1], [548, 622, 1], [566, 566], [598, 512, 1], [624, 566], [640, 618, 1], [658, 588, 1], [672, 650], [682, 730], [694, 800], [728, 850], [600, 835]], MINNU.white);
   ink(c, [[536, 800], [570, 790], [606, 802]], 8, 0.4, 0.4, 'rgb(226,205,184)');
@@ -276,9 +277,9 @@ const turned = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>(); let spare: H
 /** The head picture as seen when the head is turned by k (0 to 1). */
 function turnPlate(p: HTMLCanvasElement, k: number) {
   if (k <= 0.001) return p; const full = k > 0.999 || k === TURN, kept = full && turned.get(p); if (kept) return kept;
-  const d = full ? document.createElement('canvas') : (spare ??= document.createElement('canvas')); d.width = p.width; d.height = p.height; const x = d.getContext('2d')!, z = p.width / 1344; x.imageSmoothingQuality = 'high';
+  const d = full ? document.createElement('canvas') : (spare ??= document.createElement('canvas')); d.width = p.width; d.height = p.height; const x = d.getContext('2d', { willReadFrequently: true })!, z = p.width / 1344; x.imageSmoothingQuality = 'high';
   if (full) { // the lasting picture is worked out dot by dot, so its lines stay smooth
-    const w = p.width, h = p.height, from = p.getContext('2d')!.getImageData(0, 0, w, h).data, to = x.createImageData(w, h), out = to.data; let j = 0;
+    const w = p.width, h = p.height, from = p.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data, to = x.createImageData(w, h), out = to.data; let j = 0;
     for (let X = 0; X < w; X++) { const want = (X + 0.5) / z + 18; while (j < 1343 && yaw(j + 1 + 18, k) < want) j++; const l = yaw(j + 18, k), r = yaw(j + 19, k), sx = clamp((j + (want - l) / (r - l || 1)) * z - 0.5, 0, w - 1.001), i = Math.floor(sx), g = sx - i;
       for (let Y = 0; Y < h; Y++) { const A = (Y * w + i) * 4, B = A + 4, D = (Y * w + X) * 4, u = from[A + 3] * (1 - g), v = from[B + 3] * g, q = u + v; if (q) { for (let n = 0; n < 3; n++) out[D + n] = (from[A + n] * u + from[B + n] * v) / q; out[D + 3] = q; } } }
     x.putImageData(to, 0, 0); turned.set(p, d); return d;
@@ -304,6 +305,10 @@ export function drawHead(c: Pen, o: Pose, t: number, flip: number, plates: HTMLC
   at(362, 0.76, () => brow(319, 500 + b * 22, 382, 440 - b * 4, 440, 487 - b * 42)); at(861, 1, () => brow(813, 506 - b * 42, 896, 456 - b * 4, 947, 537 + b * 14));
   at(553, 0.9, () => mouth(c, o));
   if (o.tear > 0.3) for (const [i, x0, y] of [[0, 300, 800], [1, 940, 838]]) { const x = yaw(x0, side); const f = (t * 0.9 + i * 0.45) % 1, s = Math.min(1, f * 5) * o.tear, yy = y + f * f * 330; c.beginPath(); c.moveTo(x, yy - 44 * s); c.bezierCurveTo(x + 34 * s, yy + 4, x + 26 * s, yy + 36 * s, x, yy + 36 * s); c.bezierCurveTo(x - 26 * s, yy + 36 * s, x - 34 * s, yy + 4, x, yy - 44 * s); c.fillStyle = 'rgb(140,208,250)'; c.fill(); c.strokeStyle = 'rgb(70,140,200)'; c.lineWidth = 6; c.stroke(); }
+  if (o.drop > 0.01 && o.drop < 1.99) { // a raindrop on its way to the nose; there it bursts
+    const x = yaw(554, side), v = o.drop; c.save(); c.translate(x, v < 1 ? lerp(-260, 830, v) : 850); c.scale(1.9, 1.9); if (v < 1) { c.beginPath(); c.moveTo(0, -78); c.bezierCurveTo(10, -44, 38, -20, 38, 8); c.arc(0, 8, 38, 0, Math.PI); c.bezierCurveTo(-38, -20, -10, -44, 0, -78); c.closePath(); c.fillStyle = 'rgb(130,206,246)'; c.fill(); c.strokeStyle = 'rgb(44,112,170)'; c.lineWidth = 8; c.stroke(); c.beginPath(); c.ellipse(-13, 6, 8, 14, 0.3, 0, 7); c.fillStyle = '#fff'; c.fill(); }
+    else { const q = v - 1; c.globalAlpha *= 1 - smooth((q - 0.6) / 0.4); for (let n = 0; n < 7; n++) { const a = Math.PI + (n / 6) * Math.PI, d = 46 + 110 * q; c.beginPath(); c.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.9 + 190 * q * q, 17 - 5 * q, 22 - 6 * q, a + Math.PI / 2, 0, 7); c.fillStyle = 'rgb(130,206,246)'; c.fill(); c.strokeStyle = 'rgb(44,112,170)'; c.lineWidth = 7; c.stroke(); } } c.restore();
+  }
   c.restore();
 }
 
@@ -326,7 +331,7 @@ export interface Held { x: number; y: number; r: number; s: number }
 const CX = HX + 660, CY = HY + 690; let blank: Pen | null = null, onSide = false, faceTurn = 1; // onSide: the side view is being drawn; faceTurn: how far Mittu's face has turned with it
 /** Draws one view on a throw-away dot, only to learn where that view puts the head. */
 function whereHead(o: Pose, t: number, flip: number, who: FlatKey, side: boolean): Held {
-  if (!blank) { const k = document.createElement('canvas'); k.width = k.height = 1; blank = k.getContext('2d')!; }
+  if (!blank) { const k = document.createElement('canvas'); k.width = k.height = 1; blank = k.getContext('2d', { willReadFrequently: true })!; }
   const c = blank; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(5, 5, 0, 0); c.clip(); let h: Held = { x: CX, y: CY, r: 0, s: 1 };
   view(c, o, t, flip, who, side, () => { const m = c.getTransform(); h = { x: m.a * CX + m.c * CY + m.e, y: m.b * CX + m.d * CY + m.f, r: Math.atan2(-m.c, m.d), s: Math.hypot(m.c, m.d) }; });
   c.restore(); return h;
@@ -349,7 +354,7 @@ function view(c: Pen, o: Pose, t: number, flip: number, who: FlatKey, side: bool
 const TURN = 0.6; // how far Minnu turns her face when she is on her feet
 export function drawFlat(c: Pen, o: Pose, t: number, flip: number, who: FlatKey = 'minnu') {
   const round = ROUND[who]; if (round) { round(c, o, t, flip < 0 ? 0.6 : -0.6, butterfly); return; }
-  dress(SKINS[who]); if (SKIN.chub && o.rush > 0.01) o = { ...o, mouth: Math.max(o.mouth, Math.min(0.42, 2.4 * o.rush)) }; /* she runs and trots with a happy open mouth */ c.imageSmoothingQuality = 'high'; const down = clamp(Math.max(o.sit, o.lie, Math.abs(o.roll)), 0, 1); let k = clamp(o.side, 0, 1); if (SKIN.chub) { k = Math.max(k, 1 - down); if (k > 0.5 && down > 0) { const s = clamp(o.sit, 0, 1), l = clamp(o.lie, 0, 1); o = { ...o, hy: o.hy - 0.3 * s - 0.34 * l, hp: o.hp - 0.62 * s * (1 - l) }; } else if (down < 1 && k <= 0.5) { const s = clamp(o.sit, 0, 1), l = clamp(o.lie, 0, 1), n = s + l || 1; o = { ...o, sit: s / n, lie: l / n }; } } // Minnu stands and walks with the same body, and lowers her hips to sit
+  dress(SKINS[who]); if (SKIN.mum) { c.imageSmoothingQuality = 'high'; drawMum(c, o, t, flip, SKIN.mum, { butterfly, mouth, tail, eye }); return; } if (SKIN.chub && o.rush > 0.01) o = { ...o, mouth: Math.max(o.mouth, Math.min(0.42, 2.4 * o.rush)) }; /* she runs and trots with a happy open mouth */ c.imageSmoothingQuality = 'high'; const down = clamp(Math.max(o.sit, o.lie, Math.abs(o.roll)), 0, 1); let k = clamp(o.side, 0, 1); if (SKIN.chub) { k = Math.max(k, 1 - down); if (k > 0.5 && down > 0) { const s = clamp(o.sit, 0, 1), l = clamp(o.lie, 0, 1); o = { ...o, hy: o.hy - 0.3 * s - 0.34 * l, hp: o.hp - 0.62 * s * (1 - l) }; } else if (down < 1 && k <= 0.5) { const s = clamp(o.sit, 0, 1), l = clamp(o.lie, 0, 1), n = s + l || 1; o = { ...o, sit: s / n, lie: l / n }; } } // Minnu stands and walks with the same body, and lowers her hips to sit
   if (SKIN.pup && o.curl > 0.015) { c.save(); c.translate(MIDDLE - 400 * PUP, GROUND - 752 * PUP); c.scale(PUP, PUP); drawTurning(c, o, t); c.restore(); return; } // round and round: seen from all sides
   const side = k > 0.5, paint = (turn: number) => drawHead(c, turn ? { ...o, gaze: o.gaze + 0.2 * turn } : o, t, flip, PLATES[who], turn); // on the move the eyes look ahead
   if (k < 0.001 || k > 0.999) { view(c, o, t, flip, who, side, () => paint(side ? (SKIN.chub ? TURN : 1) : 0)); return; }
@@ -365,12 +370,13 @@ export function drawFlat(c: Pen, o: Pose, t: number, flip: number, who: FlatKey 
 const ROUND: Partial<Record<string, typeof drawChick>> = { kunju: drawChick, chikku: drawChikku };
 export class FlatCharacter {
   root = new THREE.Group();
-  private canvas = document.createElement('canvas'); private pen = this.canvas.getContext('2d')!;
+  private canvas = document.createElement('canvas'); private pen = this.canvas.getContext('2d', { willReadFrequently: true })!;
   private map = this.texture(); private mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, toneMapped: false, fog: false });
   private box = BOX; private mesh: THREE.Mesh;
-  private pose!: Pose; private t = 0; private flip = 1; private view = 0;
+  pose!: Pose; private t = 0; private flip = 1; private view = 0;
   constructor(public design: Look) {
-    if (CUBS.has(design.key) || ROUND[design.key]) this.box = ROOMY; const B = this.box; this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(B.w / K, B.h / K).translate((B.x + B.w / 2 - MIDDLE) / K, (GROUND - B.y - B.h / 2) / K, 0), this.mat);
+    if (CUBS.has(design.key) || MUMS.has(design.key) || ROUND[design.key]) this.box = design.key === 'chikku' ? { ...ROOMY, x: ROOMY.x - 0.45 * K, w: ROOMY.w + 0.9 * K } : ROOMY; // his tail reaches far back in the longest leap
+    const B = this.box; this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(B.w / K, B.h / K).translate((B.x + B.w / 2 - MIDDLE) / K, (GROUND - B.y - B.h / 2) / K, 0), this.mat);
     // The nearer paws are drawn lower than the ground line; count the drawing as 25 cm nearer so the grass never cuts them off.
     this.mat.onBeforeCompile = m => { m.vertexShader = m.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vec4 nearer = projectionMatrix * vec4(mvPosition.xyz + vec3(0., 0., .25), 1.); gl_Position.z = nearer.z / nearer.w * gl_Position.w;'); };
     this.mat.map = this.map; this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.scale.setScalar(design.scale); }
@@ -378,15 +384,15 @@ export class FlatCharacter {
   still = false;
   apply(o: Pose, t: number) { this.pose = o; this.t = t; }
   /** Turns the drawing towards the camera and draws it just as finely as the picture needs. */
-  face(cam: THREE.PerspectiveCamera, height: number, tint: number) {
-    const p = this.root.position, dx = cam.position.x - p.x, dz = cam.position.z - p.z, az = Math.atan2(dx, dz), o = this.pose, side = this.still && CUBS.has(this.design.key) ? Math.sin(this.root.rotation.y) : Math.sin(this.root.rotation.y - az); // Minnu stands in profile, so a camera that moves around must not turn her over
+  face(cam: THREE.PerspectiveCamera, height: number, tint: number, page = 0) { // page: seen flat, as on a page this many cat-lengths high from its middle
+    const p = this.root.position, dx = cam.position.x - p.x, dz = cam.position.z - p.z, az = page ? 0 : Math.atan2(dx, dz), o = this.pose, side = this.still && (CUBS.has(this.design.key) || MUMS.has(this.design.key)) ? Math.sin(this.root.rotation.y) : Math.sin(this.root.rotation.y - az); // Minnu stands in profile, so a camera that moves around must not turn her over
     const round = ROUND[this.design.key]; this.view = this.root.rotation.y - (this.still ? 0 : az); this.flip = round ? 1 : side > 0.12 ? -1 : 1; this.mat.color.set(tint);
-    const s = Math.max(0.5, 1 + o.squash); this.mesh.rotation.set(0, az - this.root.rotation.y, 0); this.mesh.scale.set(this.flip / Math.sqrt(s), s, 1); this.mesh.position.y = o.lift; this.mesh.updateMatrix();
-    const far = Math.max(0.6, Math.hypot(dx, dz, cam.position.y - p.y - 0.8)), need = (height * this.design.scale) / (2 * far * Math.tan((cam.fov * Math.PI) / 360)) / K, q = [0.25, 0.4, 0.6, 0.85].find(v => v >= need * 1.05) ?? 1.1, B = this.box, w = Math.round(B.w * q), h = Math.round(B.h * q), c = this.pen;
+    const s = Math.max(0.5, 1 + o.squash); this.mesh.rotation.set(0, az - this.root.rotation.y, page ? o.wall : 0); this.mesh.castShadow = !page || this.root.position.y < 0.3; this.mesh.scale.set(this.flip / Math.sqrt(s), s, 1); this.mesh.position.y = o.lift; this.mesh.updateMatrix();
+    const far = Math.max(0.6, Math.hypot(dx, dz, cam.position.y - p.y - 0.8)), need = (page ? (height * this.design.scale) / (2 * page) : (height * this.design.scale) / (2 * far * Math.tan((cam.fov * Math.PI) / 360))) / K, q = [0.25, 0.4, 0.6, 0.85].find(v => v >= need * 1.05) ?? 1.1, B = this.box, w = Math.round(B.w * q), h = Math.round(B.h * q), c = this.pen;
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.map.dispose(); this.map = this.texture(); this.mat.map = this.map; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(q, 0, 0, q, -B.x * q, -B.y * q);
     c.save(); if (o.tilt) { c.translate(MIDDLE, GROUND); c.rotate(-o.tilt * this.flip); c.translate(-MIDDLE, -GROUND); } if (round) round(c, o, this.t, this.view, butterfly); else drawFlat(c, o, this.t, this.flip, this.design.key as FlatKey); c.restore(); this.map.needsUpdate = true;
   }
-  headCentre() { const o = this.pose, s = this.design.scale; if (this.design.key === 'chikku') return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.03 - 0.42 * (o?.quad ?? 0) - 0.25 * (o?.lie ?? 0)) * s, this.root.position.z); if (ROUND[this.design.key]) return new THREE.Vector3(this.root.position.x, this.root.position.y + (0.97 - 0.4 * (o?.lie ?? 0)) * s, this.root.position.z); return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.1 - 0.48 * (o?.lie ?? 0) - 0.4 * (o?.dip ?? 0)) * s, this.root.position.z); }
+  headCentre() { const o = this.pose, s = this.design.scale; if (this.design.key === 'chikku') return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.03 - 0.42 * (o?.quad ?? 0) - 0.25 * (o?.lie ?? 0)) * s, this.root.position.z); if (MUMS.has(this.design.key)) return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.14 - 0.72 * (o?.lie ?? 0) - 0.5 * Math.max(0, o?.dip ?? 0) - 0.06 * (o?.sit ?? 0)) * s, this.root.position.z); if (ROUND[this.design.key]) return new THREE.Vector3(this.root.position.x, this.root.position.y + (0.97 - 0.4 * (o?.lie ?? 0)) * s, this.root.position.z); return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.1 - 0.48 * (o?.lie ?? 0) - 0.4 * (o?.dip ?? 0)) * s, this.root.position.z); }
   dispose() { this.map.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
 }

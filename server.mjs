@@ -18,7 +18,8 @@ const DIRS = { projects: path.join(DATA, 'projects'), assets: path.join(DATA, 'a
 for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true });
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* .env is optional */ }
 
-const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+const ffmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' }), hasFfmpeg = ffmpeg.status === 0;
+const LIST_FLAG = Number(/^ffmpeg version n?(\d+)\./.exec(ffmpeg.stdout || '')?.[1] ?? 99) >= 7 ? '-/filter_complex' : '-filter_complex_script'; // newer versions read a list from a file with another name
 const MIME = { '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.webm': 'audio/webm' };
 const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac', '.webm']);
 const ID = /^[a-z0-9-]{1,64}$/i;
@@ -66,20 +67,24 @@ function startExport(o) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const file = `${slug}-${stamp}.mp4`, out = path.join(DIRS.exports, file);
   const args = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0'];
-  for (const a of audio) args.push('-i', a.file);
+  // Windows allows only a short command line, and a long film has hundreds of sounds: every file is named once, and the list of sounds goes into a file.
+  const files = [...new Set(audio.map(a => a.file))], list = path.join(DIRS.exports, id + '.txt');
+  for (const f of files) args.push('-i', path.basename(f));
   if (audio.length) {
-    const chains = audio.map((a, i) => `[${i + 1}:a]atrim=start=${a.offset}:duration=${a.duration},asetpts=PTS-STARTPTS,aresample=48000,volume=${a.volume},adelay=${Math.round(a.start * 1000)}:all=1[a${i}]`);
-    chains.push(`${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0:duration=longest,apad[aout]`);
-    args.push('-filter_complex', chains.join(';'), '-map', '0:v', '-map', '[aout]', '-c:a', 'aac', '-b:a', '192k');
+    const uses = files.map(f => audio.flatMap((a, i) => a.file === f ? [i] : []));
+    const chains = uses.map((u, k) => `[${k + 1}:a]asplit=${u.length}${u.map(i => `[f${i}]`).join('')}`);
+    audio.forEach((a, i) => chains.push(`[f${i}]atrim=start=${a.offset}:duration=${a.duration},asetpts=PTS-STARTPTS,aresample=48000,volume=${a.volume},adelay=${Math.round(a.start * 1000)}:all=1[a${i}]`));
+    chains.push(`${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0:duration=longest,apad=whole_dur=${seconds}[aout]`); // silence up to the end of the picture and no further: with endless silence ffmpeg now and then never stopped
+    fs.writeFileSync(list, chains.join(';')); args.push(LIST_FLAG, list, '-map', '0:v', '-map', '[aout]', '-c:a', 'aac', '-b:a', '192k');
   }
   args.push('-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17',
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', '-t', String(seconds), out);
-  const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
+  const proc = spawn('ffmpeg', args, { cwd: DIRS.assets, stdio: ['pipe', 'ignore', 'pipe'] });
   const job = { id, file, out, proc, next: 0, frames, err: '', touched: Date.now() };
   proc.stderr.on('data', d => { job.err = (job.err + d).slice(-4000); });
   proc.stdin.on('error', () => {});
   job.done = new Promise(r => { proc.on('close', r); proc.on('error', e => { job.err += e.message; r(-1); }); });
-  job.done.then(code => { job.code = code; });
+  job.done.then(code => { job.code = code; fs.rmSync(list, { force: true }); });
   jobs.set(id, job);
   return { id };
 }

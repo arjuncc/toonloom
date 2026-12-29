@@ -6,17 +6,21 @@ export type Pen = CanvasRenderingContext2D;
 export const K = 1335, GROUND = 1028, MIDDLE = 560, BOX = { x: -960, y: -1480, w: 3260, h: 2920 }, ROOMY = { x: -1300, y: -1800, w: 3600, h: 3240 }; // K: dots in one cat-length; ROOMY: for Minnu, who carries things around
 export const LINE = 14;
 /** The colours of one character. iris: light, dark; stripes: striped like Minnu; socks: white lower legs; chub: short and round with thick legs, like Minnu on her model sheets; pup: Mittu, drawn in flatpup.ts. */
-export interface Skin { ink: string; fur: string; far: string; lid: string; stripe: string; white: string; beige: string; light: string; shade: string; iris: [string, string]; tip: string; stripes: boolean; socks: boolean; chub?: boolean; pup?: boolean; clear?: boolean; pupil?: 'round' }
+export interface Skin { ink: string; fur: string; far: string; lid: string; stripe: string; white: string; beige: string; light: string; shade: string; iris: [string, string]; tip: string; stripes: boolean; socks: boolean; chub?: boolean; pup?: boolean; mum?: 'malu' | 'july'; clear?: boolean; pupil?: 'round' }
 export const MINNU: Skin = { ink: 'rgb(98,48,20)', fur: 'rgb(250,168,78)', far: 'rgb(240,152,72)', lid: 'rgb(248,164,74)', stripe: 'rgb(226,122,52)', white: 'rgb(253,244,227)', beige: 'rgb(226,197,170)', light: 'rgb(252,192,120)', shade: 'rgb(228,203,190)', iris: ['rgb(128,226,205)', 'rgb(82,172,157)'], tip: 'rgb(253,244,227)', stripes: true, socks: true, chub: true };
-export const SKINS: Record<'minnu' | 'mittu' | 'kunju' | 'chikku' | 'kathu2d' | 'kittu2d' | 'appu2d', Skin> = {
+export const SKINS: Record<'minnu' | 'mittu' | 'kunju' | 'chikku' | 'malu' | 'july' | 'kathu2d' | 'kittu2d' | 'appu2d', Skin> = {
   minnu: MINNU,
   mittu: { ...MINNU, ink: 'rgb(91,54,36)', fur: 'rgb(249,242,225)', far: 'rgb(232,208,181)', lid: 'rgb(230,184,125)', stripe: 'rgb(181,131,85)', white: 'rgb(249,242,225)', beige: 'rgb(238,221,202)', light: 'rgb(255,250,240)', shade: 'rgb(228,205,183)', tip: 'rgb(249,242,225)', stripes: false, socks: false, pup: true },
   kunju: { ...MINNU, ink: 'rgb(124,74,34)', fur: 'rgb(254,226,117)', far: 'rgb(238,190,92)', lid: 'rgb(248,212,100)', light: 'rgb(255,240,164)', shade: 'rgb(238,190,92)', stripes: false, socks: false, chub: false }, // the chick, drawn in flatchick.ts
   chikku: { ...MINNU, ink: 'rgb(78,45,28)', fur: 'rgb(181,147,110)', far: 'rgb(146,111,81)', lid: 'rgb(226,203,172)', light: 'rgb(203,174,140)', shade: 'rgb(146,111,81)', stripes: false, socks: false, chub: false }, // the squirrel, drawn in flatchikku.ts
+  malu: { ...MINNU, fur: 'rgb(247,163,70)', far: 'rgb(222,128,55)', lid: 'rgb(247,163,70)', stripe: 'rgb(230,118,45)', light: 'rgb(252,188,112)', iris: ['rgb(140,222,205)', 'rgb(88,176,162)'], chub: false, mum: 'malu' }, // the two mothers, drawn in flatmum.ts
+  july: { ...MINNU, ink: 'rgb(91,48,30)', fur: 'rgb(250,244,226)', far: 'rgb(232,212,190)', lid: 'rgb(222,170,110)', stripe: 'rgb(184,126,74)', white: 'rgb(250,244,226)', beige: 'rgb(240,224,204)', light: 'rgb(255,250,240)', shade: 'rgb(230,208,188)', tip: 'rgb(250,244,226)', stripes: false, socks: false, chub: false, mum: 'july' },
   kathu2d: { ...MINNU, fur: 'rgb(244,146,44)', far: 'rgb(214,116,34)', lid: 'rgb(244,146,44)', stripe: 'rgb(226,118,28)', white: 'rgb(255,250,242)', beige: 'rgb(255,250,242)', light: 'rgb(255,182,92)', iris: ['rgb(66,204,170)', 'rgb(24,138,122)'], tip: 'rgb(244,146,44)', stripes: false, chub: false, socks: true, clear: true },
   kittu2d: { ink: 'rgb(32,30,50)', fur: 'rgb(88,95,128)', far: 'rgb(66,71,100)', lid: 'rgb(88,95,128)', stripe: 'rgb(68,74,104)', white: 'rgb(250,249,253)', beige: 'rgb(250,249,253)', light: 'rgb(124,133,168)', shade: 'rgb(208,210,224)', iris: ['rgb(112,196,250)', 'rgb(44,122,204)'], tip: 'rgb(250,249,253)', stripes: false, socks: true, clear: true },
   appu2d: { ...MINNU, ink: 'rgb(84,44,20)', fur: 'rgb(206,142,82)', far: 'rgb(178,116,62)', lid: 'rgb(206,142,82)', stripe: 'rgb(138,82,42)', white: 'rgb(255,240,212)', beige: 'rgb(255,240,212)', light: 'rgb(228,172,114)', iris: ['rgb(178,108,48)', 'rgb(116,62,24)'], stripes: false, socks: false, chub: false, clear: true, pupil: 'round' },
 };
+/** The grown-ups of Minnu's show, drawn in flatmum.ts. */
+export const MUMS = new Set<string>(['malu', 'july']);
 /** The two little ones of Minnu's show: they share the way they stand in profile, their own actions and the lip-sync. */
 export const CUBS = new Set<string>(['minnu', 'mittu']);
 export let SKIN: Skin = MINNU, INK = MINNU.ink, FUR = MINNU.fur, STRIPE = MINNU.stripe, WHITE = MINNU.white, BEIGE = MINNU.beige, LIGHT = MINNU.light, SHADE = MINNU.shade;

@@ -1,0 +1,9 @@
+// The empty files of a new episode. node new-episode.mjs <short name, a-z> <project id> "<title in Malayalam>" <storyboard file>
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { checkStoryboard } from '../../../../data/episodes/common/cast.mjs'; const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..'), [ep, id, name, story] = process.argv.slice(2);
+if (!/^[a-z]+$/.test(ep ?? '') || !/^[a-z0-9]{8}$/.test(id ?? '') || !name) throw new Error('short name (a-z), project id (8 letters or digits, such as vallam06) and title'); if (!story || !fs.existsSync(story)) throw new Error('give the storyboard file too: it is checked for new characters first');
+checkStoryboard(story, ep);
+const dir = path.join(root, 'data/episodes', ep); if (fs.existsSync(dir)) throw new Error('already there: ' + dir); if (fs.existsSync(path.join(root, 'data/projects', id + '.json'))) throw new Error('project already there: ' + id);
+fs.mkdirSync(path.join(dir, 'takes'), { recursive: true });
+fs.writeFileSync(path.join(dir, 'make.mjs'), `// ${name}: every scene, movement, shot and word. node make.mjs [save]\nimport {episode,V,M,G} from '../common/kit.mjs'; const E=episode({ep:'${ep}',id:'${id}',name:'${name}',LEN:[10,10,10,10,10,10],extra:[]}),{actor,shot,thing,say}=E;\n// left to right, the same in every scene: ...\n\n// 1 ── \nE.done();\n`);
+fs.writeFileSync(path.join(dir, 'sound.mjs'), `// The sounds of ${name}. No steady noise: it sounds like the sea.\nimport {buf,parts,garden,track,marimba,bell,pluck,pad,flute,note,A,B,TIP} from '../common/band.mjs'; const b=buf(60,2),{mel,oom,creep,dream,warm,ending}=parts(b);\n\nending();\ngarden([[.7,4100,3,.7]]);\nconst {put,done}=track();put('music','Tune',0,.3);put('garden','Birds',0,.5);\n\ndone(new URL('./audio.json',import.meta.url));\n`);
+console.log('made', dir, '\nnow add the lines of', ep, 'to data/episodes/common/lines.mjs');

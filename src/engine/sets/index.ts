@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { painted, toGeometry } from '../material';
 import { cone, ellipsoid, polygonize, smax, smin, type Field, type V3 } from '../sdf';
-import type { SetKey } from '../types';
+import type { Scene, SetKey } from '../types';
 import { BRANCH, DOOR, STEPS, land, vnoise } from './ground';
 import { garden } from './garden';
+import { mangoGarden } from './mango';
+import { river } from './river';
 import { barkPaint, butterfly, flowers, foliage, lawn, meadowGround, reeds, rng, sky, tallPlant, uTime } from './nature';
 
-export interface SetView { group: THREE.Group; sun: { dir: V3; color: number; power: number }; fill: { sky: number; ground: number; power: number }; env: number; update: (t: number) => void }
+export interface SetView { group: THREE.Group; sun: { dir: V3; color: number; power: number }; fill: { sky: number; ground: number; power: number }; env: number; update: (t: number) => void; play?: (scene: Scene, t: number) => void } // play: things that move because of what the friends do
 
 const wobble = (f: Field, amount: number, freq: number): Field => (x, y, z) => f(x, y, z) + (vnoise(Math.atan2(z, x) * freq + y * 0.35, y * 0.6) - 0.5) * amount;
 const sculpt = (f: Field, min: V3, max: V3, h: number, paint: string) => {
@@ -98,6 +100,7 @@ function room(): SetView {
   const out = new THREE.Group(); out.add(sky(), meadowGround(), canopy(3.5, -11, 1.2, 27)); out.position.y = -1.2; g.add(out);
   return { group: g, sun: { dir: [2.6, 6.2, 5.2], color: 0xffe3b8, power: 2.0 }, fill: { sky: 0xffeccc, ground: 0x8a5a30, power: 1.15 }, env: 0.3, update: () => {} };
 }
-const BUILD: Record<SetKey, () => SetView> = { meadow, treehouse, room, garden };
+import { oldTree, pathway } from './views';
+const BUILD: Record<SetKey, () => SetView> = { meadow, treehouse, room, garden, mango: mangoGarden, river, path: () => pathway().view, oldtree: () => oldTree().view };
 const built = new Map<SetKey, SetView>();
 export function getSet(k: SetKey) { let s = built.get(k); if (!s) { s = BUILD[k](); built.set(k, s); } return s; }

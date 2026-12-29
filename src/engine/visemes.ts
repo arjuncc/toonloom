@@ -32,11 +32,11 @@ const known = new Map<string, { beats: Beat[]; total: number }>();
 const BABBLE = 'la ma vo ne tu sa bi mo la fe';
 const loopable = (text?: string) => !(text?.trim() && /\p{L}/u.test(text));
 /** The mouth at a moment. u: seconds since the words began, dur: how long they are on the screen, slow: 1 for talking, more for singing. */
-export function mouthOf(text: string | undefined, u: number, dur: number, slow = 1): Mouth {
+export function mouthOf(text: string | undefined, u: number, dur: number, slow = 1, recorded = false): Mouth { // recorded: a voice that may stretch its words, so the shapes last until it ends
   if (!loopable(text) && dur < 1e5) slow = 1; // written words always fit their time
   const t = loopable(text) ? BABBLE : text!; let q = known.get(t); if (!q) { const beats = read(t); if (known.size > 200) known.clear(); known.set(t, (q = { beats, total: beats.reduce((s, b) => s + b.n, 0) })); }
   if (!q.beats.length) return SHAPES.rest;
-  const loop = t === BABBLE, each = (loop ? 0.12 : clamp((dur * 0.9) / q.total, 0.05, 0.155)) * slow; let x = (u - 0.08) / each; if (loop) { if (u > dur - 0.15 || u < 0) return SHAPES.rest; x = ((x % (q.total + 1)) + q.total + 1) % (q.total + 1); }
+  const loop = t === BABBLE, each = (loop ? 0.12 : clamp((dur * 0.9) / q.total, 0.05, recorded ? 0.26 : 0.155)) * slow; let x = (u - 0.08) / each; if (recorded && !loop && x > q.total) x %= q.total; if (loop) { if (u > dur - 0.15 || u < 0) return SHAPES.rest; x = ((x % (q.total + 1)) + q.total + 1) % (q.total + 1); }
   if (x < 0) return SHAPES.rest;
   let i = 0; while (i < q.beats.length && x >= q.beats[i].n) x -= q.beats[i++].n;
   const now = SHAPES[q.beats[i]?.k ?? 'rest'], was = SHAPES[q.beats[i - 1]?.k ?? 'rest'], g = smooth((x * each) / 0.06); // it glides quickly from one to the next

@@ -4,7 +4,7 @@ import { INK, FUR, STRIPE, WHITE, LIGHT, SHADE, SKINS, along, area, dress, ink, 
 
 const PINK = 'rgb(250,190,172)', ROSE = 'rgb(232,150,130)';
 function canvas(who: keyof typeof SKINS, draw: (c: Pen) => void) {
-  const k = document.createElement('canvas'); k.width = 1344; k.height = 1212; const c = k.getContext('2d')!; dress(SKINS[who]); draw(c); return k;
+  const k = document.createElement('canvas'); k.width = 1344; k.height = 1212; const c = k.getContext('2d', { willReadFrequently: true })!; dress(SKINS[who]); draw(c); return k;
 }
 const fill = (c: Pen, p: P[], colour: string, w = 16) => { area(c, p, colour); c.beginPath(); trace(c, p, true); c.strokeStyle = INK; c.lineWidth = w; c.lineJoin = 'round'; c.stroke(); };
 /** An ear: its outline and the hollow inside. */

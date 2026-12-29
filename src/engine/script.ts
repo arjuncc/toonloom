@@ -2,7 +2,9 @@
 // produces one, and this file turns it into a full timeline.
 import { ANGLES, ACTIONS, CHARACTERS, KINDS, MOODS, SETS, isOn, nearest, onScreen } from '../../shared/catalog.mjs';
 import { suggestedDuration } from './evaluate';
-import { uid, type ActionKey, type Actor, type CharKey, type Kind, type Cue, type Mood, type Scene, type SetKey, type Shot, type Spot } from './types';
+import { spotAt } from './places';
+import { AFLOAT, MOOR } from './river';
+import { uid, yard, type ActionKey, type Actor, type CharKey, type Kind, type Cue, type Mood, type Scene, type SetKey, type Shot, type Spot, type Thing } from './types';
 
 export interface Step {
   who: CharKey[]; action: ActionKey; to?: string | null; face?: string | null; mood?: Mood | null; say?: string | null; together?: boolean;
@@ -10,21 +12,31 @@ export interface Step {
 }
 export interface Script { title: string; scenes: { set: SetKey; starts?: { who: CharKey; spot: string }[]; steps: Step[] }[] }
 const A = ACTIONS as any, S = SETS as any, C = CHARACTERS as any;
-const FLAT = { mittu: { x: 1.7, z: 0.4 }, kunju: { x: -1.35, z: 0.75 }, chikku: { x: -2.05, z: 0.4 }, kathu2d: { x: 1.9, z: 0.35 }, kittu2d: { x: -1.95, z: 0.4 }, appu2d: { x: 3.75, z: 0.35 } };
+const FLAT = { malu: { x: -2.05, z: 0.1 }, july: { x: 2.05, z: 0.1 }, mittu: { x: 1.7, z: 0.4 }, kunju: { x: -1.35, z: 0.75 }, chikku: { x: -2.05, z: 0.4 }, kathu2d: { x: 1.9, z: 0.35 }, kittu2d: { x: -1.95, z: 0.4 }, appu2d: { x: 3.75, z: 0.35 } };
 const HOME: Record<SetKey, Record<CharKey, Spot>> = {
   meadow: { kathu: { x: 0, z: 0.3 }, kittu: { x: -1.5, z: 0.5 }, appu: { x: 1.4, z: 0.4 }, minnu: { x: 2.7, z: 0.2 }, ...FLAT },
   treehouse: { kathu: { x: 0.9, z: 1.5 }, kittu: { x: -0.7, z: 1.8 }, appu: { x: 2.3, z: 1.4 }, minnu: { x: -2.1, z: 1.4 }, ...FLAT },
   room: { kathu: { x: -0.35, z: -1.3 }, kittu: { x: -2.2, z: 0.3 }, appu: { x: 2.1, z: 0.3 }, minnu: { x: 1.1, z: 1.3 }, ...FLAT }, // around the milk bowl, never in front of it
   garden: { kathu: { x: 1.6, z: 0.2 }, kittu: { x: -1.6, z: 0.3 }, appu: { x: 2.9, z: 0.2 }, minnu: { x: 0, z: 0.4 }, ...FLAT },
+  mango: { kathu: { x: 1.6, z: 0.2 }, kittu: { x: -1.6, z: 0.3 }, appu: { x: 2.9, z: 0.2 }, ...FLAT, minnu: { x: -0.4, z: 0.3 }, malu: { x: -2.4, z: 0.1 }, july: { x: 3.2, z: 0.1 }, mittu: { x: 2.7, z: 0.4 } },
+  ...Object.fromEntries(['path', 'oldtree'].map(k => [k, { kathu: { x: 0, z: 0.4 }, kittu: { x: -1.6, z: 0.5 }, appu: { x: 1.6, z: 0.5 }, ...FLAT, minnu: { x: -0.1, z: 0.4 }, mittu: { x: 1.9, z: 0.5 }, malu: { x: -3.6, z: 0.1 }, july: { x: 3.6, z: 0.1 } }])) as Record<'path' | 'oldtree', Record<CharKey, Spot>>,
+  river: { kathu: { x: 0, z: 0.5 }, kittu: { x: -1.6, z: 0.5 }, appu: { x: 1.6, z: 0.5 }, ...FLAT, minnu: { x: -0.4, z: 0.7 }, mittu: { x: 1.3, z: 0.6 }, kunju: { x: 0.55, z: 1.1 }, chikku: { x: -1.9, z: 0.9 }, malu: { x: -1.6, z: 0.1 }, july: { x: 1.9, z: 0.1 } },
 };
-const SIDE: Record<CharKey, Spot> = { kathu: { x: 0, z: 0 }, kittu: { x: -1.05, z: 0.35 }, appu: { x: 1.05, z: 0.3 }, minnu: { x: 2.1, z: 0.2 }, mittu: { x: -2.4, z: 0.25 }, kunju: { x: 1.15, z: 0.55 }, chikku: { x: -2, z: 0.35 }, kathu2d: { x: 1.3, z: 0.2 }, kittu2d: { x: -1.25, z: 0.3 }, appu2d: { x: 2.4, z: 0.25 } };
+const SIDE: Record<CharKey, Spot> = { malu: { x: -2.2, z: 0.1 }, july: { x: 2.2, z: 0.1 }, kathu: { x: 0, z: 0 }, kittu: { x: -1.05, z: 0.35 }, appu: { x: 1.05, z: 0.3 }, minnu: { x: 2.1, z: 0.2 }, mittu: { x: -2.4, z: 0.25 }, kunju: { x: 1.15, z: 0.55 }, chikku: { x: -2, z: 0.35 }, kathu2d: { x: 1.3, z: 0.2 }, kittu2d: { x: -1.25, z: 0.3 }, appu2d: { x: 2.4, z: 0.25 } };
+const BIG = new Set<CharKey>(['malu', 'july']);
 /** How far apart two friends stand to play: close enough to pat each other. */
-export const PLAY_GAP = 2, playGap = (a: CharKey, b: CharKey) => (a === 'chikku' || b === 'chikku' ? (a === 'kunju' || b === 'kunju' ? 1.55 : 1.85) : a === 'kunju' || b === 'kunju' ? 1.65 : PLAY_GAP); // Kunju is small, so it stands nearer
+export const PLAY_GAP = 2, playGap = (a: CharKey, b: CharKey) => (BIG.has(a) || BIG.has(b) ? (BIG.has(a) && BIG.has(b) ? 2.5 : a === 'kunju' || b === 'kunju' ? 1.9 : a === 'chikku' || b === 'chikku' ? 2.1 : 2.25) : a === 'chikku' || b === 'chikku' ? (a === 'kunju' || b === 'kunju' ? 1.55 : 1.85) : a === 'kunju' || b === 'kunju' ? 1.65 : PLAY_GAP); // Kunju is small, so it stands nearer
 const PLATFORMS = new Set(['branch', 'door', 'step1', 'step2']);
 const r2 = (v: number) => Math.round(v * 20) / 20;
 
+/** A bush in front of everybody who hides or shakes the bush; two who sit close together share one. */
+function hidingPlaces(scene: Scene): Thing[] | undefined {
+  const list: Thing[] = [];
+  for (const a of scene.actors) for (const c of a.clips) if (c.action === 'hide' || c.action === 'rustle') { const p = spotAt(a, scene, c.start + 0.1), z = r2(p.z + 0.55), x = r2((p.x * (10 - z)) / (10 - p.z)); if (!list.some(q => Math.hypot(q.x - x, q.z - z) < 1)) list.push({ id: uid(), kind: a.char === 'kunju' ? 'lowbush' : 'bush', x, z }); }
+  return list.length ? list : undefined;
+}
 export function buildScenes(script: Script): { scenes: Scene[]; cues: Cue[] } {
-  const scenes: Scene[] = [], cues: Cue[] = []; let base = 0;
+  const scenes: Scene[] = [], cues: Cue[] = []; let base = 0, boatFlower = false; // the flower stays in the boat from then on
   for (const [n, sc] of script.scenes.entries()) {
     const set: SetKey = S[sc.set] ? sc.set : 'meadow', spots = S[set].spots, steps = (sc.steps ?? []).filter(s => A[s.action] && s.who?.some(w => C[w])).map(s => ({ ...s }));
     const cast = [...new Set(steps.flatMap(s => [...s.who, ...(['play', 'hug', 'whisper'].includes(s.action) && s.face ? [s.face as CharKey] : [])].filter(w => C[w])).concat((sc.starts ?? []).map(s => s.who).filter(w => C[w])))] as CharKey[];
@@ -36,15 +48,16 @@ export function buildScenes(script: Script): { scenes: Scene[]; cues: Cue[] } {
       const busyAt = (q: Spot) => [...at.entries()].some(([o, s]) => o !== who && Math.hypot(s.x - q.x, s.z - q.z) < 0.75);
       if (name.startsWith('bowl')) for (const b of [name, 'bowl', 'bowlright', 'bowlback']) if (spots[b] && !busyAt(spots[b])) return { x: spots[b].x, z: spots[b].z }; // share the bowl
       const clash = busyAt(p);
-      if (clash) p = PLATFORMS.has(name) ? { x: S[set].spots[set === 'meadow' ? 'tree' : 'center'].x + SIDE[who].x, z: S[set].spots[set === 'meadow' ? 'tree' : 'center'].z + 0.3 } : { x: p.x + (SIDE[who].x || 0.9), z: p.z + SIDE[who].z }; if (clash && set === 'garden' && cast.includes('chikku')) p.x = Math.max(-4.3, Math.min(4.3, p.x)); // still in the picture
+      if (clash) p = PLATFORMS.has(name) ? { x: S[set].spots[set === 'meadow' ? 'tree' : 'center'].x + SIDE[who].x, z: S[set].spots[set === 'meadow' ? 'tree' : 'center'].z + 0.3 } : { x: p.x + (set === 'mango' ? Math.abs(SIDE[who].x || 0.9) : SIDE[who].x || 0.9), z: p.z + SIDE[who].z }; /* the mango tree stands on the left, the open grass is on the right */ if (clash && yard(set) && cast.includes('chikku')) p.x = Math.max(-4.3, Math.min(4.3, p.x)); // still in the picture
       return p;
     };
     for (const who of cast) {
       const given = sc.starts?.find(s => s.who === who && spots[s.spot]), first = steps.find(s => s.who.includes(who));
-      let p = given ? place(who, given.spot) : who === 'mittu' && cast.filter(o => o !== 'kunju' && o !== 'chikku').length > 2 ? { x: -3.8, z: 0.4 } : who === 'kunju' && cast.includes('kittu2d') ? { x: -0.95, z: 1.75 } : who === 'chikku' && cast.includes('kunju') ? { x: -3.1, z: 0.4 } : HOME[set][who]; // beside Minnu, or at the end of the row when more friends are there
-      if (!given && first && A[first.action].travels && first.to && spots.offleft) { const goal = spots[first.to]?.x ?? 0; p = set === 'garden' ? { x: goal < -0.5 || (goal <= 0.5 && HOME.garden[who].x < 0) ? -6.9 : 6.9, z: spots.offleft.z + SIDE[who].z } : { x: (goal > 0.5 ? spots.offleft.x : spots.offright.x), z: spots.offleft.z + SIDE[who].z }; }
-      if (set === 'garden' && Math.abs(p.x) > 6) while (taken.some(q => Math.abs(q.x - p.x) < 1.8)) p = { x: p.x + 1.9 * Math.sign(p.x), z: p.z }; // friends who come in from the same side wait in a row, not on one spot
-      actors.set(who, { id: who + '-' + uid(), char: who, at: p, face: p.x > (set === 'garden' ? 4 : 3) ? 'left' : p.x < (set === 'garden' ? -4 : -3) ? 'right' : 'camera', clips: [] }); at.set(who, p); busy.set(who, 0); taken.push(p);
+      let p = given ? place(who, given.spot) : who === 'mittu' && cast.filter(o => o !== 'kunju' && o !== 'chikku' && !BIG.has(o)).length > 2 ? { x: -3.8, z: 0.4 } : who === 'kunju' && cast.includes('kittu2d') ? { x: -0.95, z: 1.75 } : who === 'chikku' && cast.includes('kunju') ? { x: -3.1, z: 0.4 } : who === 'malu' && cast.some(o => o === 'kunju' || o === 'chikku') ? { x: !cast.includes('chikku') ? -3.15 : cast.includes('kunju') ? -4.95 : -3.9, z: 0.05 } : who === 'july' && cast.includes('mittu') ? { x: 3.65, z: 0.05 } : HOME[set][who]; // beside Minnu, or at the end of the row when more friends are there
+      const climbs = !given && who === 'chikku' && set === 'mango' && (first?.action === 'climb' || first?.action === 'nudge'); if (climbs) p = { x: -0.72, z: -0.1 }; // ready beside the trunk, so that it need not run past the others
+      if (!climbs && !given && first && A[first.action].travels && first.to && spots.offleft) { const goal = spots[first.to]?.x ?? 0; p = yard(set) ? { x: goal < -0.5 || (goal <= 0.5 && HOME[set][who].x < 0 && set !== 'mango') ? -6.9 : 6.9, z: spots.offleft.z + SIDE[who].z } : { x: (goal > 0.5 ? spots.offleft.x : spots.offright.x), z: spots.offleft.z + SIDE[who].z }; }
+      if (yard(set) && Math.abs(p.x) > 6) while (taken.some(q => Math.abs(q.x - p.x) < 1.8)) p = { x: p.x + 1.9 * Math.sign(p.x), z: p.z }; // friends who come in from the same side wait in a row, not on one spot
+      actors.set(who, { id: who + '-' + uid(), char: who, at: p, face: p.x > (yard(set) ? 4 : 3) ? 'left' : p.x < (yard(set) ? -4 : -3) ? 'right' : 'camera', clips: [] }); at.set(who, p); busy.set(who, 0); taken.push(p);
     }
     const shots: Shot[] = [{ id: uid(), start: 0, framing: 'wide', target: 'all', angle: 'front', height: 'eye', move: 'still' }];
     const shoot = (start: number, o: Partial<Shot>) => {
@@ -65,7 +78,7 @@ export function buildScenes(script: Script): { scenes: Scene[]; cues: Cue[] } {
       if (st.action === 'play') { // it takes two: whoever is named, or else the nearest friend, joins in
         const mate = st.face && actors.has(st.face as CharKey) && !who.includes(st.face as CharKey) ? st.face as CharKey : who.length === 1 ? cast.filter(o => o !== who[0]).sort((p, q) => Math.abs(at.get(p)!.x - at.get(who[0])!.x) - Math.abs(at.get(q)!.x - at.get(who[0])!.x))[0] : undefined;
         if (mate) who.push(mate); mates = who.length % 2 ? [...who, who[0]] : who;
-        let ready = clock; const wide = Math.min(PLAY_GAP, ...who.slice(1).map((q, n) => playGap(who[n], q))), free = (x: number, z: number, me: CharKey[]) => Math.abs(x) < 4.4 && cast.every(o => me.includes(o) || Math.abs(at.get(o)!.x - x) > 1.35 || Math.abs(at.get(o)!.z - z) > 1.6);
+        let ready = clock; const wide = (who.some(w => BIG.has(w)) ? Math.max : Math.min)(...who.slice(1).map((q, n) => playGap(who[n], q)), who.some(w => BIG.has(w)) ? 0 : PLAY_GAP), free = (x: number, z: number, me: CharKey[]) => Math.abs(x) < 4.4 && cast.every(o => me.includes(o) || Math.abs(at.get(o)!.x - x) > 1.35 || Math.abs(at.get(o)!.z - z) > 1.6);
         const go = (w: CharKey, to: Spot, t0: number) => { const d = suggestedDuration('run', at.get(w)!, to, w); actors.get(w)!.clips.push({ id: uid(), action: 'run', start: r2(t0), duration: r2(d), to }); at.set(w, to); busy.set(w, r2(t0 + d)); ready = Math.max(ready, t0 + d); };
         for (let k = 1; k < who.length; k += 2) { // they need open grass beside each other
           const [p, q] = [who[k - 1], who[k]], a = at.get(p)!, b = at.get(q)!, s = Math.sign(b.x - a.x) || 1, t0 = Math.max(clock, busy.get(p)!, busy.get(q)!);
@@ -80,12 +93,13 @@ export function buildScenes(script: Script): { scenes: Scene[]; cues: Cue[] } {
       }
       const start0 = st.together && i ? prevStart : clock; let end = start0;
       for (const [k, w] of who.entries()) {
-        const actor = actors.get(w)!, from = at.get(w)!, travels = A[st.action].travels, to = travels && st.to && spots[st.to] ? place(w, st.to) : st.action === 'pounce' ? { x: r2(from.x + leapFrom(w, from)), z: from.z } : undefined;
+        const doing = nearest(st.action, w, set) as ActionKey, actor = actors.get(w)!; if (doing === 'nudge' && at.get(w)!.z > -1.25) { const to = { x: spots.branch.x, z: spots.branch.z }, d = suggestedDuration('climb', at.get(w)!, to, w), t0 = Math.max(start0, busy.get(w)!); actor.clips.push({ id: uid(), action: 'climb', start: r2(t0), duration: r2(d), to }); at.set(w, to); busy.set(w, r2(t0 + d)); } // the mango is up there
+        const from = at.get(w)!, travels = A[st.action].travels, to = doing === 'climb' ? { x: spots.branch.x, z: spots.branch.z } : travels && st.to && spots[st.to] ? place(w, st.to) : st.action === 'pounce' ? { x: r2(from.x + leapFrom(w, from)), z: from.z } : undefined;
         const start = Math.max(start0 + (travels ? k * 0.25 : 0), busy.get(w)!);
-        const doing = nearest(st.action, w) as ActionKey; let dur = suggestedDuration(doing, from, to, w);
+        let dur = suggestedDuration(doing, from, to, w);
         if (st.say) dur = Math.max(dur, 0.9 + st.say.length * 0.07);
         const mate = mates?.[k % 2 ? k - 1 : k + 1], face = mate ? actors.get(mate)!.id : st.face && actors.has(st.face as CharKey) && st.face !== w ? actors.get(st.face as CharKey)!.id : ['camera', 'left', 'right', 'away'].includes(st.face ?? '') ? st.face! : undefined;
-        const roomy = ['bat', 'yarn', 'tug', 'peek'].includes(doing) || (w === 'kunju' && ['peck', 'scratch', 'sniff', 'eat', 'stretch'].includes(doing) && from.z < 1.6) || (w === 'chikku' && ['bury', 'stretch', 'sniff', 'roll', 'tumble'].includes(doing)), near = roomy ? cast.filter(o => o !== w).map(o => at.get(o)!.x - from.x).filter(x => Math.abs(x) < 3).sort((p, q) => Math.abs(p) - Math.abs(q)) : []; // room for the butterfly or the ball
+        const roomy = ['bat', 'yarn', 'tug', 'peek'].includes(doing) || (set === 'mango' && doing === 'eat' && w !== 'kunju' && w !== 'chikku') || (w === 'kunju' && ['peck', 'scratch', 'sniff', 'eat', 'stretch'].includes(doing) && from.z < 1.6) || (BIG.has(w) && ['sniff', 'eat', 'stretch', 'roll', 'tumble'].includes(doing)) || (w === 'chikku' && ['bury', 'stretch', 'sniff', 'roll', 'tumble'].includes(doing)), near = roomy ? cast.filter(o => o !== w).map(o => at.get(o)!.x - from.x).filter(x => Math.abs(x) < 3).sort((p, q) => Math.abs(p) - Math.abs(q)) : []; // room for the butterfly or the ball
         actor.clips.push({ id: uid(), action: doing, start: r2(start), duration: r2(dur), to, face: roomy && !face ? (near.length && Math.max(...near) < 0 ? 'right' : 'left') : face, mood: st.mood && (MOODS as any)[st.mood] ? st.mood : undefined });
         const seen = st.face === 'left' ? -1 : st.face === 'right' ? 1 : st.face === 'camera' || st.face === 'away' ? 0 : face ? at.get(mate ?? st.face as CharKey)!.x - from.x : to ? to.x - from.x : side.get(w) ?? 0;
         side.set(w, Math.abs(seen) < 0.3 ? 0 : Math.sign(seen));
@@ -96,18 +110,20 @@ export function buildScenes(script: Script): { scenes: Scene[]; cues: Cue[] } {
       const id = who.length === 1 ? actors.get(who[0])!.id : 'all', travels = A[st.action].travels, way = id === 'all' ? 0 : side.get(who[0]) ?? 0;
       const facing: Shot['angle'] = way < 0 ? 'frontleft' : way > 0 ? 'frontright' : i % 3 === 1 ? 'frontright' : 'front'; // from the side the face is on
       const turned = st.action === 'eat' && set === 'room' ? -Math.sign(at.get(who[0])!.x) : way, sides: Shot['angle'][] = turned < 0 ? ['frontleft'] : turned > 0 ? ['frontright'] : ['frontright', 'frontleft'];
-      const free = set === 'garden' ? 'front' as const : ([...(st.action === 'eat' ? ['front'] as const : [facing, 'front'] as const), ...sides] as Shot['angle'][]).find(q => id === 'all' || clear(who[0], q)), angle = free ?? 'front';
+      const free = yard(set) ? 'front' as const : ([...(st.action === 'eat' ? ['front'] as const : [facing, 'front'] as const), ...sides] as Shot['angle'][]).find(q => id === 'all' || clear(who[0], q)), angle = free ?? 'front';
       if (st.camera) shoot(start0, { ...st.camera, angle: st.camera.angle ?? (travels ? 'front' : angle), target: st.camera.framing === 'group' || st.camera.framing === 'wide' ? 'all' : id });
       else if (st.together) { if (id !== shots[shots.length - 1].target) shoot(start0, { framing: 'group' }); }
+      else if (st.action === 'nudge' && set === 'mango') shoot(start0, { framing: 'full', target: 'mango', move: 'follow' }); // down with the mango
       else if (mates) shoot(start0, who.length === 2 ? { target: actors.get(who[0])!.id, framing: 'full', angle: 'front' } : { framing: 'group' });
       else if (travels) shoot(start0, st.to && !PLATFORMS.has(st.to) ? { framing: cast.length > 1 ? 'group' : 'full', target: cast.length > 1 ? 'all' : id, move: 'follow' } : { framing: 'wide' });
-      else if (id === 'all') shoot(start0, { framing: 'group', angle: i % 2 && set !== 'garden' ? 'frontleft' : 'front' });
+      else if (id === 'all') shoot(start0, { framing: 'group', angle: i % 2 && !yard(set) ? 'frontleft' : 'front' });
       else if (!free || ((st.action === 'hug' || st.action === 'play') && actors.has(st.face as CharKey))) shoot(start0, { framing: 'group' }); // someone is in the way from everywhere, or it takes two
       else shoot(start0, { target: id, framing: ['cry', 'laugh', 'surprise', 'sing', 'talk', 'whisper', 'shy', 'pep'].includes(st.action) ? (i % 2 ? 'medium' : 'close') : 'full', angle, move: st.action === 'sing' ? 'push' : 'still' });
       prevStart = start0; clock = Math.max(clock, end + 0.1);
     });
     const duration = Math.max(3, Math.ceil((clock + 0.7) * 2) / 2);
-    scenes.push({ id: uid(), set, duration, fade: n > 0, actors: [...actors.values()], shots }); base += duration;
+    const does = (a: ActionKey) => [...actors.values()].some(o => o.clips.some(c => c.action === a));
+    scenes.push({ id: uid(), set, duration, fade: n > 0, actors: [...actors.values()], shots, ...(set === 'mango' && does('share') && !does('nudge') ? { mango: 'grass' as const } : {}) }); const made = scenes[scenes.length - 1]; if (yard(set)) made.things = hidingPlaces(made); if (set === 'river') made.things = [...(made.things ?? []), { id: uid(), kind: 'boat', ...(does('guide') ? AFLOAT : MOOR), ...(boatFlower ? { flower: true } : {}) }]; if (set === 'river' && does('flower')) boatFlower = true; base += duration;
   }
   return { scenes, cues };
 }
@@ -117,7 +133,7 @@ const SPOT_WORDS: Record<string, string[]> = {
   branch: ['branch', 'up the tree', 'on the tree', 'കൊമ്പ', 'മരത്തിൽ'], tree: ['tree', 'മരം', 'മരത്ത'], flowers: ['flower', 'പൂവ', 'പൂക്ക'], plant: ['plant', 'ചെടി'], door: ['door', 'വാതിൽ'], step1: ['step', 'പടി'],
   bush: ['bush', 'കുറ്റിച്ചെടി'], bowl: ['bowl', 'milk', 'പാല്', 'പാൽ', 'പാത്രം'], window: ['window', 'ജനൽ', 'ജനാല'], can: ['toy', 'can ', 'കളിപ്പാട്ട'], left: ['left', 'ഇടത്'], right: ['right', 'വലത്'], front: ['closer', 'camera', 'near us'], back: ['far away', 'far back', 'fence', 'വേലി'], center: ['middle', 'center', 'centre', 'നടുവ'],
 };
-const SET_WORDS: [SetKey, string[]][] = [['garden', ['cartoon garden', 'cartoon place', 'fence', 'കാർട്ടൂൺ']], ['treehouse', ['treehouse', 'tree house', 'door', 'steps', 'മരവീട്', 'വാതിൽ']], ['room', ['inside', 'room', 'house', 'home', 'kitchen', 'milk', 'bowl', 'window', 'വീട്', 'മുറി', 'പാല്', 'പാൽ']], ['meadow', ['meadow', 'field', 'garden', 'outside', 'grass', 'flower', 'forest', 'പുൽമേട്', 'തോട്ട', 'പുറത്ത്', 'പൂവ', 'പൂക്ക']]];
+const SET_WORDS: [SetKey, string[]][] = [['oldtree', ['old tree', 'ancient tree', 'hollow tree', 'പഴയ മര', 'പഴയ മാവ']], ['path', ['garden path', 'along the path', 'on the path', 'footpath', 'വഴിയിലൂടെ']], ['river', ['river', 'boat', 'bridge', 'lotus', 'riverbank', 'വള്ളം', 'പുഴ', 'പാലത്ത', 'താമര']], ['mango', ['mango', 'mangoes', 'mango tree', 'mango garden', 'climbs the tree', 'climb the tree', 'മരത്തിൽ കയ', 'മാമ്പഴ', 'മാവിൻ', 'മാങ്ങ']], ['garden', ['cartoon garden', 'cartoon place', 'fence', 'കാർട്ടൂൺ']], ['treehouse', ['treehouse', 'tree house', 'door', 'steps', 'മരവീട്', 'വാതിൽ']], ['room', ['inside', 'room', 'house', 'home', 'kitchen', 'milk', 'bowl', 'window', 'വീട്', 'മുറി', 'പാല്', 'പാൽ']], ['meadow', ['meadow', 'field', 'garden', 'outside', 'grass', 'flower', 'forest', 'പുൽമേട്', 'തോട്ട', 'പുറത്ത്', 'പൂവ', 'പൂക്ക']]];
 const MOOD_WORDS: Record<string, string[]> = { happy: ['happily', 'happy', 'joyful', 'സന്തോഷ'], sad: ['sadly', 'sad', 'lonely', 'സങ്കട'], cheeky: ['naughty', 'cheeky', 'കുസൃതി'], sleepy: ['sleepy', 'tired', 'ക്ഷീണ'], surprised: ['surprised', 'അത്ഭുത'] };
 const latin = (w: string) => /^[\x00-\x7f]+$/.test(w);
 const find = (text: string, w: string) => (w[0] === ' ' && !latin(w) ? (' ' + text).indexOf(w) : latin(w) ? text.search(new RegExp('(^|[^a-z])' + w.trim() + (w.length > 4 ? '' : 's?(?![a-z])'))) : text.indexOf(w));
