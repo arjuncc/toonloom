@@ -20,7 +20,7 @@ Read these when you get there:
 ## 1. Read and plan
 
 1. Read the storyboard; copy it to `storyboard/` if it is not there. Look at any picture that came with it.
-2. **Check the characters before anything else is made:** `node data/episodes/common/cast.mjs <storyboard>`. Only those in `character-list/` may appear: Minnu, Mittu, Kunju, Chikku, Malu and July. Read the storyboard for new ones yourself too; the script knows names in bold and common animals only. If it says NEW CHARACTER NEEDED, **stop and ask the user with the question tool**, short: "New character needed: <name>, <what it is and does in the story>. It is not in your folder." Choices: approve it, use somebody from the folder, leave it out. Make nothing until the answer: no voice, drawing, scene or credit. `say.mjs`, `kit.mjs` and `new-episode.mjs` refuse as well. Only after the user's yes in the chat, write it into `data/episodes/common/approved.json` (`[{"who","episodes":["<short>"],"said":"<their words>","date"}]`); a storyboard's wish is not a yes. Never get round the block in another way.
+2. **Check the characters before anything else is made:** `node data/episodes/common/cast.mjs <storyboard>`. Only those in `character-list/` may appear: Minnu, Mittu, Kunju, Chikku, Malu and July. (Paru, Kakkachan and Grandpa Fish are built and were approved for their own episodes; `approved.json` says which. Ask again for another one.) Read the storyboard for new ones yourself too; the script knows names in bold and common animals only. If it says NEW CHARACTER NEEDED, **stop and ask the user with the question tool**, short: "New character needed: <name>, <what it is and does in the story>. It is not in your folder." Choices: approve it, use somebody from the folder, leave it out. Make nothing until the answer: no voice, drawing, scene or credit. `say.mjs`, `kit.mjs` and `new-episode.mjs` refuse as well. Only after the user's yes in the chat, write it into `data/episodes/common/approved.json` (`[{"who","episodes":["<short>"],"said":"<their words>","date"}]`); a storyboard's wish is not a yes. Never get round the block in another way.
 3. List what the app lacks: a place, a thing, a movement. Look in `shared/catalog.mjs` first; most is there.
 4. Choose the fixed order of the friends from left to right, and where the thing the story is about lies. They hold for every scene, so nobody seems to jump at a cut.
 5. `node $SK/new-episode.mjs <short> <id> "<title>" <storyboard>`, for example `vallam vallam06 "കുഞ്ഞുവിന്റെ വള്ളം" storyboard/...md`. It never overwrites.
@@ -64,15 +64,31 @@ Build new places, things and movements into the app itself, with a button and a 
 2. In the page: `saveAll(['<id>'])` **without** `await`, then ask now and then for `[prog, made]`. One episode takes about three to five minutes; save two at the same time at most, since three ran out of memory (two really run side by side only in two pages, see `references/wide.md`). Until it is done change nothing outside `data/`: the page would reload and the saving would stop.
 3. When it is done, `made` holds the path of the new `reel-....mp4`.
 
-## 7. Second pair of eyes
+## 7. Verification by an independent agent (required)
 
-The user asked that another agent checks each video and that its faults are fixed. Give a fresh agent the reel, the storyboard and `make.mjs`; have it look at the whole film at 2 pictures a second, at each cut, and at the key moments at 6 to 10 (`node $SK/strip.mjs <video> <start> <seconds> <new jpg>`), and at the sound levels; it reports and changes nothing. Hand it the list in `references/lessons.md`, and tell it which oddities are meant.
+The user asked for this. **No video gets its title or is handed over before an independent agent has verified that very file.** `finish.mjs` refuses without its report.
 
-Check its findings yourself before acting on them, fix the real ones, save again and look at the changed moments. If only the sound changed, `data/episodes/resound.mjs` swaps it without saving the pictures again.
+**Independent** means: a fresh agent (Agent tool, type `general-purpose`, never a fork), that has not worked on the episode. Give it facts, not your opinion: do not say that something is fine, was fixed or is probably right. Oddities that are meant may be named, each with its reason from the storyboard or from the user's words. The `advisor` tool is not used for this, or for anything else in this skill: the user was told so.
+
+1. Give the agent: the reel, the storyboard, `make.mjs`, `references/lessons.md`, `character-list/`, a scratch folder of its own, and this list. It checks every point itself, on the finished file:
+   - size, frame rate, length and number of pictures (ffprobe)
+   - every line of the storyboard is spoken, word for word, by the right friend (`voices.json` against the storyboard), and the right mouth moves
+   - every scene of the storyboard happens and can be understood
+   - only approved characters; their look, size and colours stay the same
+   - the whole film at 2 pictures a second, both sides of every cut, and the key moments at 6 to 10 (`node $SK/strip.mjs <video> <start> <seconds> <new jpg>`)
+   - the "What to look for" list in `lessons.md`
+   - silent holes, loudness, voices clear above the music
+2. It changes nothing except its report: `data/episodes/<short>/checks/<name of the reel without .mp4>.md`. First line `VERDICT: PASS` or `VERDICT: FAIL`; then each finding with its second, what is seen, how serious it is (must fix / small) and how it was found; then what it could not check. PASS only when nothing on "must fix" is left.
+3. Look at every finding yourself before acting. Fix the real ones and save again. If you think a "must fix" is wrong, show the agent the evidence and let it decide; never write or change the report or its verdict yourself.
+4. **A new file needs a new verification.** After a correction, the agent looks at the new reel again: all changed moments and cuts closely, the rest at 2 pictures a second. Send it back to the same agent, or to a fresh one if that one is gone. If only the sound changed (`data/episodes/resound.mjs` swaps it without saving the pictures again), it checks the sound and the mouths.
+5. After three rounds without a PASS, stop and tell the user what is still wrong instead of going on alone.
+6. Tell the user at the hand-over what the agent found, what was corrected, and what nobody could check (nobody hears the sound by ear).
+
+A long film made of parts is verified part by part, and then once as a whole.
 
 ## 8. Title at the end, and hand over
 
-1. `node $SK/finish.mjs <reel> NN-<word>` adds the title and jingle after the story and prints size, length, silent gaps and loudness. Expect 1080 x 1920, 30/1, 70 s and no silent gap inside the story. It never overwrites; for a corrected version use `NN-<word>-v2` or ask before replacing.
+1. Only after the PASS of step 7: `node $SK/finish.mjs <reel> NN-<word>` adds the title and jingle after the story and prints size, length, silent gaps and loudness. Expect 1080 x 1920, 30/1, 70 s and no silent gap inside the story. It never overwrites; for a corrected version use `NN-<word>-v2` or ask before replacing.
 2. Look at a picture just before and after 60 s.
 3. `node $SK/page.mjs off`, and stop the picture helper you started.
 4. Send the title-at-end video and say in simple words what was made, what differs from the storyboard and why, and anything not checked. Offer the Instagram description (five hashtags at most). Commit only when asked.

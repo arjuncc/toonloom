@@ -66,7 +66,7 @@ export function collarTag(c: Pen, swing: number) {
 interface Eye { x: number; y: number; a: number; b: number; ix: number; iy: number; ia: number; ib: number; h: number; out: number }
 const EYES: [Eye, Eye][] = [[{ x: 147, y: 223, a: 26.2, b: 30.4, ix: 152, iy: 225, ia: 24, ib: 29, h: 7.6, out: -1 }, { x: 172, y: 229, a: 33.4, b: 33.8, ix: 174, iy: 230, ia: 28.4, ib: 30, h: 8.4, out: -1 }], [{ x: 303, y: 230, a: 35, b: 33.6, ix: 303, iy: 231, ia: 29, ib: 30.4, h: 8.8, out: 1 }, { x: 312, y: 229, a: 33.4, b: 33.8, ix: 310, iy: 230, ia: 28.4, ib: 30, h: 8.4, out: 1 }]];
 export function eye(c: Pen, e: Eye, o: Pose, flip: number) {
-  const wide = 1 + 0.09 * clamp(-o.lid / 0.3, 0, 1), shut = clamp(o.lid * (1 + 0.5 * clamp(o.squint, 0, 1)), 0, 1), gx = clamp(o.lookX * flip + o.headY * flip * 0.12 - o.gaze, -0.45, 0.45) * 21, gy = -clamp(o.lookY, -0.4, 0.4) * 17, round = () => c.ellipse(e.x, e.y, e.a, e.b, 0, 0, 7);
+  const wide = 1 + 0.09 * clamp(-o.lid / 0.3, 0, 1), shut = clamp(o.lid * (1 + 0.5 * clamp(o.squint, 0, 1)), 0, 1), gx = clamp(o.lookX * flip + o.headY * flip * 0.12 - o.gaze, -0.45, 0.45) * 21, gy = -(clamp(o.lookY, -0.4, 0.4) - 0.95 * clamp((-o.lookY - 0.6) / 0.3, 0, 1)) * 17, round = () => c.ellipse(e.x, e.y, e.a, e.b, 0, 0, 7);
   c.save(); c.translate(e.x, e.y); c.scale(wide, wide); c.translate(-e.x, -e.y);
   if (shut < 0.97) {
     oval(c, e.x, e.y - 1.5, e.a + 5.2, e.b + 6, DEEP); oval(c, e.x, e.y, e.a, e.b, 'rgb(251,250,247)');

@@ -100,7 +100,7 @@ function room(): SetView {
   const out = new THREE.Group(); out.add(sky(), meadowGround(), canopy(3.5, -11, 1.2, 27)); out.position.y = -1.2; g.add(out);
   return { group: g, sun: { dir: [2.6, 6.2, 5.2], color: 0xffe3b8, power: 2.0 }, fill: { sky: 0xffeccc, ground: 0x8a5a30, power: 1.15 }, env: 0.3, update: () => {} };
 }
-import { oldTree, pathway } from './views';
-const BUILD: Record<SetKey, () => SetView> = { meadow, treehouse, room, garden, mango: mangoGarden, river, path: () => pathway().view, oldtree: () => oldTree().view };
+import { oldTree, pathway, shore, underwater } from './views';
+const BUILD: Record<SetKey, () => SetView> = { meadow, treehouse, room, garden, mango: mangoGarden, river, path: () => pathway().view, oldtree: () => oldTree().view, shore: () => shore().view, underwater: () => underwater().view };
 const built = new Map<SetKey, SetView>();
 export function getSet(k: SetKey) { let s = built.get(k); if (!s) { s = BUILD[k](); built.set(k, s); } return s; }

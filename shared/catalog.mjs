@@ -11,6 +11,7 @@ export const CHARACTERS = {
   chikku: { kind: '2d', name: 'Chikku', ml: 'ചിക്കു', about: 'flat 2D cartoon striped squirrel with a huge fluffy tail and a green scarf, quick and playful friend of Minnu, Mittu and Kunju', color: '#6f9a45', words: ['chikku', 'chiku', 'chikkoo', 'ചിക്കു', 'squirrel', 'chipmunk', 'അണ്ണാൻ', 'അണ്ണാറക്കണ്ണ', 'അണ്ണാന'] },
   malu: { kind: '2d', name: 'Malu', ml: 'മാലു', about: 'flat 2D cartoon grown-up cat, orange with stripes, lashes and a cream scarf with green leaves, warm and motherly friend of Minnu', color: '#d9782f', words: ['malu', 'maalu', 'മാലു', 'mother cat', 'mama cat', 'അമ്മപ്പൂച്ച'] },
   july: { kind: '2d', name: 'July', ml: 'ജൂലൈ', about: 'flat 2D cartoon grown-up Shih Tzu, cream with brown patches, long ears, a red bow and a purple collar, warm and motherly friend of Mittu', color: '#8f6fc0', words: ['july', 'ജൂലൈ', 'ജൂലി', 'mother dog', 'mama dog', 'അമ്മപ്പട്ടി'] },
+  kakkachan: { kind: '2d', name: 'Kakkachan', ml: 'കാക്കച്ചൻ', about: 'flat 2D cartoon grown-up crow, dark grey with black wings and a strong grey beak, the calm, wise and friendly elder of the friends', color: '#454c60', words: ['kakkachan', 'kaakkachan', 'കാക്കച്ച', 'crow', 'കാക്ക'] },
   kathu2d: { kind: '2d', twin: 'kathu', name: 'Kathu', ml: 'കാത്തു', about: 'Kathu drawn flat, orange and white with green eyes', color: '#f4922c', words: ['kathu', 'kaathu', 'kaththu', 'കാത്തു'] },
   kittu2d: { kind: '2d', twin: 'kittu', name: 'Kittu', ml: 'കിട്ടു', about: 'Kittu drawn flat, small grey kitten with blue eyes', color: '#7f8bb0', words: ['kittu', 'കിട്ടു', 'grey kitten', 'gray kitten'] },
   appu2d: { kind: '2d', twin: 'appu', name: 'Appu', ml: 'അപ്പു', about: 'Appu drawn flat, squirrel who walks upright', color: '#ce8e52', words: ['appu', 'അപ്പു', 'squirrel', 'അണ്ണാൻ'] },
@@ -85,6 +86,22 @@ export const SETS = {
       tree: { name: 'By the tree', x: 3.2, z: 0.2 }, offleft: { name: 'Off stage, left', x: -7, z: 0.4 }, offright: { name: 'Off stage, right', x: 7, z: 0.6 },
     },
   },
+  shore: {
+    kind: '2d', name: 'Sandy river bank', about: 'A quiet, wide Kerala river with a small sandy bank in front, a moored wooden boat, lotus flowers, coconut palms, green hills and a house on the other side',
+    bounds: { x: [-7, 7], z: [-0.9, 0.85] }, // further back is water
+    spots: {
+      center: { name: 'Middle', x: 0, z: 0 }, left: { name: 'Left', x: -2.4, z: 0.1 }, right: { name: 'Right', x: 2.1, z: 0.15 }, front: { name: 'Near the camera', x: 0, z: 0.8 }, back: { name: 'By the water', x: -0.6, z: -0.75 },
+      offleft: { name: 'Off stage, left', x: -7, z: 0.1 }, offright: { name: 'Off stage, right', x: 7, z: 0.1 },
+    },
+  },
+  underwater: {
+    kind: '2d', name: 'Under the water', about: 'The sandy bottom of the river: sunlight from above, water plants, roots, stones and shells. The home of Grandpa Fish',
+    bounds: { x: [-6, 5], z: [-1.5, 0.45] },
+    spots: {
+      center: { name: 'Middle', x: 0, z: 0 }, left: { name: 'Left', x: -1.6, z: 0 }, right: { name: 'Right', x: 1.6, z: 0 }, front: { name: 'Near the camera', x: 0, z: 0.4 }, back: { name: 'Further back', x: 0, z: -1.4 },
+      offleft: { name: 'Off stage, left', x: -6, z: 0 }, offright: { name: 'Off stage, right', x: 5, z: 0 },
+    },
+  },
   river: {
     kind: '2d', name: 'River', about: 'Kerala river with a wooden bridge on the left, lotus flowers, a grassy bank, a white fence and coconut palms; a colourful little boat floats in front of the bank',
     bounds: { x: [-5.76, 5], z: [-1.2, 4.28] }, // the far left is the bridge, which leads towards the camera
@@ -107,8 +124,9 @@ export const ACTIONS = {
   slide: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'run', name: 'Run and skid', group: 'Move', travels: true, speed: 1.75, dur: 1.8, words: ['skids', 'skid', 'slides', 'slide', 'slips', 'വഴുതി', 'തെന്നി'] },
   belly: { kind: '2d', only: ['chikku'], near: 'slide', name: 'Slide on the tummy', group: 'Move', travels: true, speed: 1.75, dur: 1.8, words: ['slides on the tummy', 'slides on its tummy', 'slides on the belly', 'slides on its belly', 'tummy slide', 'belly slide', 'വയറ്റത്ത് തെന്നി', 'കമിഴ്ന്ന് തെന്നി'] },
   chase: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'run', name: 'Chase a butterfly', group: 'Move', travels: true, speed: 2.5, dur: 1.6, words: ['chases a butterfly', 'chases the butterfly', 'chase a butterfly', 'runs after the butterfly', 'runs after a butterfly', 'പൂമ്പാറ്റയുടെ പിന്നാലെ', 'പൂമ്പാറ്റയെ പിടിക്ക'] },
-  hop: { kind: '2d', only: ['kunju', 'chikku'], near: 'jump', name: 'Tiny hops', group: 'Move', travels: true, speed: 0.95, dur: 1.6, words: ['hops', 'hop', 'hopping', 'ചാടിച്ചാടി', 'തത്തിത്തത്തി'] },
+  hop: { kind: '2d', only: ['kunju', 'chikku', 'kakkachan'], near: 'jump', name: 'Tiny hops', group: 'Move', travels: true, speed: 0.95, dur: 1.6, words: ['hops', 'hop', 'hopping', 'ചാടിച്ചാടി', 'തത്തിത്തത്തി'] },
   tiptoe: { kind: '2d', only: ['minnu', 'mittu'], near: 'walk', name: 'Tiptoe', group: 'Move', travels: true, speed: 0.62, dur: 2.6, words: ['tiptoes', 'tiptoe', 'tiptoeing', 'creeps', 'പമ്മി'] },
+  fly: { kind: '2d', only: ['kakkachan'], near: 'jump', name: 'Fly', group: 'Move', travels: true, speed: 1.9, dur: 2, words: ['flies', 'fly', 'flies down', 'പറന്നു', 'പറന്ന്', 'പറക്കു'] },
   idle: { name: 'Rest', group: 'Pose', dur: 2, words: ['waits', 'wait', 'rests'] },
   stand: { name: 'Stand up', group: 'Pose', dur: 1, words: ['stands', 'gets up', 'wakes', 'wags', 'wagged', 'വാലാട്ടി', 'വാൽ ആട്ടി', 'എഴുന്നേ', 'നിന്നു'] },
   sit: { name: 'Sit', group: 'Pose', dur: 2, words: ['sit', 'sits', 'ഇരുന്ന', 'ഇരിക്ക'] },
@@ -116,10 +134,10 @@ export const ACTIONS = {
   look: { name: 'Look around', group: 'Pose', dur: 2.5, words: ['looks', 'look', 'searches', 'peeks', 'watches', 'നോക്കി', 'നോക്കു'] },
   sniff: { kind: '2d', name: 'Sniff the ground', group: 'Pose', dur: 3.2, words: ['sniffs', 'sniff', 'smells', 'smell', 'explores', 'മണത്തു', 'മണക്ക', 'മണപ്പി'] },
   wash: { kind: '2d', name: 'Wash the face', group: 'Pose', dur: 4.2, words: ['washes', 'wash', 'cleans', 'grooms', 'കഴുകി', 'കഴുകു', 'വൃത്തിയാക്ക'] },
-  peck: { kind: '2d', only: ['kunju'], near: 'sniff', name: 'Peck the ground', group: 'Pose', dur: 2.9, words: ['pecks', 'peck', 'pecking', 'picks up grain', 'grain', 'seeds', 'കൊത്തി', 'കൊത്തു', 'കൊത്തുന്ന', 'കൊത്തിപ്പെറുക്ക'] },
+  peck: { kind: '2d', only: ['kunju', 'kakkachan'], near: 'sniff', name: 'Peck the ground', group: 'Pose', dur: 2.9, words: ['pecks', 'peck', 'pecking', 'picks up grain', 'grain', 'seeds', 'കൊത്തി', 'കൊത്തു', 'കൊത്തുന്ന', 'കൊത്തിപ്പെറുക്ക'] },
   scratch: { kind: '2d', only: ['kunju'], near: 'sniff', name: 'Scratch with a foot', group: 'Pose', dur: 3.4, words: ['scratches', 'scratch', 'digs', 'ചികഞ്ഞ', 'ചികയു', 'ചിക്കി'] },
-  shake: { kind: '2d', only: ['kunju', 'mittu'], near: 'dance', name: 'Shake itself', group: 'Pose', dur: 1.7, words: ['shakes', 'shake', 'fluffs', 'ruffles', 'കുടഞ്ഞ', 'കുടയു'] },
-  stretch: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'look', name: 'Stretch', group: 'Pose', dur: 2.8, words: ['stretches', 'stretch', 'yawns', 'മൂരിനിവർ', 'കോട്ടുവാ'] },
+  shake: { kind: '2d', only: ['kunju', 'mittu', 'kakkachan'], near: 'dance', name: 'Shake itself', group: 'Pose', dur: 1.7, words: ['shakes', 'shake', 'fluffs', 'ruffles', 'കുടഞ്ഞ', 'കുടയു'] },
+  stretch: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july', 'kakkachan'], near: 'look', name: 'Stretch', group: 'Pose', dur: 2.8, words: ['stretches', 'stretch', 'yawns', 'മൂരിനിവർ', 'കോട്ടുവാ'] },
   hide: { kind: '2d', name: 'Crouch and hide', group: 'Pose', dur: 3, words: ['hides behind', 'hide behind', 'crouches', 'crouch', 'പതുങ്ങിയിരു'] },
   rustle: { kind: '2d', name: 'Shake the bush', group: 'Pose', dur: 1.8, words: ['rustles', 'rustle', 'shakes the bush', 'the bush shakes', 'ഇല അനക്ക'] },
   sing: { name: 'Sing', group: 'Perform', dur: 4, words: ['sing', 'sings', 'പാടി', 'പാടു', 'പാട്ട്'] },
@@ -132,21 +150,22 @@ export const ACTIONS = {
   bat: { kind: '2d', name: 'Play with a butterfly', group: 'Perform', dur: 4, words: ['butterfly', 'catch a butterfly', 'plays with a butterfly', 'ചിത്രശലഭ', 'പൂമ്പാറ്റ'] },
   roll: { kind: '2d', name: 'Roll over', group: 'Perform', dur: 3, words: ['rolls', 'roll', 'tumbles', 'ഉരുണ്ട', 'ഉരുളു', 'മറിഞ്ഞ'] },
   tumble: { kind: '2d', only: ['kunju', 'chikku', 'malu', 'july'], near: 'roll', name: 'Tumble over', group: 'Perform', dur: 2.6, words: ['tumbles', 'tumble', 'somersault', 'head over heels', 'തലകുത്തി', 'കരണം'] },
-  flap: { kind: '2d', only: ['kunju'], near: 'cheer', name: 'Flap the wings', group: 'Perform', dur: 2.2, words: ['flaps', 'flap', 'flutters', 'flutter', 'wings', 'ചിറകടിച്ച', 'ചിറകടിക്ക', 'ചിറക'] },
+  flap: { kind: '2d', only: ['kunju', 'kakkachan'], near: 'cheer', name: 'Flap the wings', group: 'Perform', dur: 2.2, words: ['flaps', 'flap', 'flutters', 'flutter', 'wings', 'ചിറകടിച്ച', 'ചിറകടിക്ക', 'ചിറക'] },
   nibble: { kind: '2d', only: ['chikku'], near: 'eat', name: 'Nibble an acorn', group: 'Perform', dur: 5, words: ['nibbles', 'nibble', 'nibbling', 'acorn', 'acorns', 'nut', 'nuts', 'eats an acorn', 'eats the acorn', 'eats a nut', 'eats the nut', 'fills the cheeks', 'cheeks', 'കൊറിച്ച', 'കൊറിക്ക', 'കരണ്ട', 'അണ്ടിപ്പരിപ്പ'] },
   bury: { kind: '2d', only: ['chikku'], near: 'sniff', name: 'Hide an acorn', group: 'Perform', dur: 6, words: ['digs', 'dig', 'digs a hole', 'buries', 'bury', 'hides the acorn', 'hides an acorn', 'hides the nut', 'hides a nut', 'കുഴിച്ച', 'കുഴിക്ക', 'കുഴിയെടു', 'ഒളിപ്പിച്ച', 'ഒളിച്ചുവ'] },
   flick: { kind: '2d', only: ['chikku'], near: 'stand', name: 'Flick the tail', group: 'Perform', dur: 2.5, words: ['flicks', 'flick', 'flicks the tail', 'swishes', 'വാലിളക്ക', 'വാൽ ഇളക്ക', 'വാൽ കുലുക്ക'] },
   climb: { kind: '2d', only: ['chikku'], near: 'jump', set: 'mango', name: 'Climb the tree', group: 'Move', travels: true, speed: 1.6, dur: 5, words: ['climbs', 'climb', 'climbing', 'കയറി', 'കയറു', 'കയറുന്ന'] },
   nudge: { kind: '2d', only: ['chikku'], near: 'point', set: 'mango', name: 'Push the mango down', group: 'Perform', dur: 3.4, words: ['pushes the mango', 'push the mango', 'drops the mango', 'mango falls', 'mango down', 'മാമ്പഴം വീ', 'picks the mango', 'മാമ്പഴം ഇട്ട', 'തള്ളി'] },
   share: { kind: '2d', near: 'talk', set: 'mango', name: 'Share the mango', group: 'Perform', dur: 2.6, words: ['shares', 'share', 'cuts the mango', 'പങ്കിട്ട', 'പങ്കുവ', 'ഷെയർ'] },
-  point: { kind: '2d', only: ['minnu', 'mittu'], near: 'look', name: 'Point', group: 'Perform', dur: 2.6, words: ['points', 'point', 'ചൂണ്ടി', 'കാണിച്ച'] },
+  point: { kind: '2d', only: ['minnu', 'mittu', 'chikku', 'kakkachan'], near: 'look', name: 'Point', group: 'Perform', dur: 2.6, words: ['points', 'point', 'ചൂണ്ടി', 'കാണിച്ച'] },
   count: { kind: '2d', only: ['minnu', 'mittu', 'chikku'], near: 'shy', name: 'Cover the eyes and count', group: 'Perform', dur: 3.5, words: ['counts', 'count', 'counting', 'covers the eyes', 'closes the eyes', 'hide and seek', 'എണ്ണി', 'എണ്ണു', 'എണ്ണുന്ന', 'കണ്ണുപൊത്തി', 'കണ്ണ് പൊത്തി'] },
-  tap: { kind: '2d', only: ['minnu', 'mittu'], near: 'point', name: 'Tap gently', group: 'Perform', dur: 1.6, words: ['taps', 'tap', 'തൊട്ടു', 'തട്ടി'] },
+  tap: { kind: '2d', only: ['minnu', 'mittu', 'kakkachan'], near: 'point', name: 'Tap gently', group: 'Perform', dur: 1.6, words: ['taps', 'tap', 'തൊട്ടു', 'തട്ടി'] },
+  pickup: { kind: '2d', only: ['minnu'], near: 'point', name: 'Pick up the pebble', group: 'Perform', dur: 3, words: ['picks up the pebble', 'pick up the pebble', 'picks up the stone', 'picks up a stone', 'takes the pebble', 'കല്ല് എടുത്ത', 'കല്ലെടുത്ത'] },
   bow: { kind: '2d', only: ['mittu'], near: 'pounce', name: 'Play bow', group: 'Perform', dur: 2.4, words: ['play bow', 'bows', 'bow'] },
   yarn: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'bat', name: 'Play with wool', group: 'Perform', dur: 4, words: ['yarn', 'wool', 'ball', 'plays with wool', 'plays with the wool', 'plays with yarn', 'plays with the yarn', 'plays with a ball', 'plays with the ball', 'പന്ത്', 'പന്തു', 'നൂലുണ്ട'] },
   peek: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'look', name: 'Peek-a-boo box', group: 'Perform', dur: 4.5, words: ['peek-a-boo', 'peekaboo', 'box', 'hides', 'hide', 'ഒളിച്ച', 'ഒളിക്ക', 'പെട്ടി'] },
   tug: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'dance', name: 'Pull a rope', group: 'Perform', dur: 3.5, words: ['rope', 'pulls', 'tug', 'tugs', 'കയർ', 'വലിച്ച', 'വലിക്ക'] },
-  whisper: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'talk', name: 'Whisper a secret', group: 'Perform', dur: 2.8, words: ['whispers', 'whisper', 'secret', 'രഹസ്യ', 'അടക്കം പറഞ്ഞു', 'ചെവിയിൽ'] },
+  whisper: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july', 'kakkachan'], near: 'talk', name: 'Whisper a secret', group: 'Perform', dur: 2.8, words: ['whispers', 'whisper', 'secret', 'രഹസ്യ', 'അടക്കം പറഞ്ഞു', 'ചെവിയിൽ'] },
   pep: { kind: '2d', only: ['chikku', 'malu', 'july'], near: 'talk', name: 'Pep talk', group: 'Perform', dur: 3, words: ['pep talk', 'gives a pep talk', 'encourages', 'encourage', 'you can do it', 'we can do it', 'ധൈര്യം', 'പ്രോത്സാഹി'] },
   spin: { kind: '2d', only: ['mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'dance', name: 'Chase the tail', group: 'Perform', dur: 3.2, words: ['chases her tail', 'chases his tail', 'chases its tail', 'chases the tail', 'chase the tail', 'spins', 'spin', 'twirls', 'വാലിന്റെ പിന്നാലെ', 'വാൽ പിടിക്ക', 'വട്ടം കറങ്ങ'] },
   wand: { kind: '2d', only: ['minnu'], near: 'look', name: 'Pick up the bubble wand', group: 'Perform', dur: 3, words: ['bubble wand', 'picks up the wand', 'takes the wand'] },
@@ -165,7 +184,7 @@ export const ACTIONS = {
   laugh: { name: 'Laugh', group: 'Feel', dur: 2, words: ['laugh', 'laughs', 'giggles', 'ചിരിച്ച', 'ചിരിക്ക'] },
   cry: { name: 'Cry', group: 'Feel', dur: 2.5, words: ['cry', 'cries', 'sad', 'കരഞ്ഞ', 'കരയു', 'സങ്കട'] },
   surprise: { name: 'Get a surprise', group: 'Feel', dur: 1.5, words: ['surprised', 'gasps', 'startled', 'ഞെട്ടി', 'അത്ഭുത'] },
-  shy: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'talk', name: 'Feel shy', group: 'Feel', dur: 2.8, words: ['shy', 'shyly', 'bashful', 'embarrassed', 'നാണ', 'നാണിച്ച'] },
+  shy: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july', 'kakkachan'], near: 'talk', name: 'Feel shy', group: 'Feel', dur: 2.8, words: ['shy', 'shyly', 'bashful', 'embarrassed', 'നാണ', 'നാണിച്ച'] },
 };
 /** Things that can be put into the flat places. tall, wide: in cat-lengths. leafy: it shakes when a friend behind it does "Shake the bush". */
 export const THINGS = {
@@ -174,12 +193,24 @@ export const THINGS = {
   rock: { name: 'Rock', leafy: false, wide: 1.9, tall: 1.12 },
   pot: { name: 'Flower pot', leafy: true, wide: 0.85, tall: 0.92 },
   grass: { name: 'Tall grass', leafy: true, wide: 1.35, tall: 1.25 },
+  lowbranch: { name: 'Small tree with a low branch', leafy: false, wide: 3.4, tall: 4.3 }, // Kakkachan can sit on the branch
   // toy: to play with, not to hide behind
   channel: { name: 'Water channel', leafy: false, toy: true, wide: 7, tall: 0.5 },
   leafheap: { name: 'Leaves in the channel', leafy: false, toy: true, wide: 1.6, tall: 0.6 },
   flowerbed: { name: 'Flower bed', leafy: false, toy: true, wide: 2.8, tall: 1.2 },
   drops: { name: 'Water drops', leafy: false, toy: true, wide: 4, tall: 0.2 },
-  butterfly: { name: 'Minnaminni the butterfly', leafy: false, toy: true, wide: 0.9, tall: 0.8 },
+  grandpafish: { name: 'Grandpa Fish', leafy: false, toy: true, sets: ['shore', 'underwater'], wide: 2.1, tall: 1.1 }, // sets: only in these places
+  goldpebble: { name: 'Golden pebble', leafy: false, toy: true, wide: 0.27, tall: 0.2 },
+  ripples: { name: 'Stirred-up water', leafy: false, toy: true, sets: ['shore', 'underwater'], wide: 2, tall: 0.4 },
+  paru: { name: 'Paru the butterfly', leafy: false, toy: true, wide: 1.2, tall: 1.1 },
+  leafplant: { name: 'Leafy plant with a twig', leafy: false, toy: true, wide: 2.6, tall: 2.3 },
+  caterpillar: { name: 'Caterpillar', leafy: false, toy: true, wide: 0.7, tall: 0.5 },
+  chrysalis: { name: 'Chrysalis', leafy: false, toy: true, wide: 0.3, tall: 0.6 },
+  newbutterfly: { name: 'New butterfly', leafy: false, toy: true, wide: 0.9, tall: 0.85 },
+  lifecycle: { name: 'Picture: from egg to butterfly', leafy: false, toy: true, wide: 1, tall: 1 },
+  sunbeams: { name: 'Sunbeams: how a shadow is made', leafy: false, toy: true, wide: 1, tall: 1 },
+  shiny: { name: 'Shiny piece of metal', leafy: false, toy: true, wide: 0.7, tall: 0.3 },
+  butterfly: { name: 'Butterfly of the rainbow film', leafy: false, toy: true, old: true, wide: 0.9, tall: 0.8 }, // old: no button any more, only kept for the cartoons that have it
   ball: { name: 'Red ball', leafy: false, toy: true, wide: 0.58, tall: 0.58 },
   bubblekit: { name: 'Bubble bottle', leafy: false, toy: true, wide: 0.46, tall: 0.62 },
   bubbles: { name: 'Floating bubbles', leafy: false, toy: true, wide: 3.4, tall: 2.6 },
@@ -193,9 +224,9 @@ export const canDo = (action, char, set) => { const a = ACTIONS[action]; return 
 export const nearest = (action, char, set) => { const a = ACTIONS[action]; return a && ((a.only && !a.only.includes(char)) || (set && a.set && a.set !== set)) ? nearest(a.near, char, set) : action; }; // set: some only work in one place, such as climbing the mango tree
 
 /** The weather of a scene in the mango garden. */
-export const SKIES = ['sun', 'grey', 'brightening']; // the other places
-export const WEATHER = { sun: 'Sunny', clouding: 'Clouds come, it starts to rain', rain: 'Light rain', clearing: 'The rain slowly stops', rainbow: 'A rainbow comes out', grey: 'Grey clouds', brightening: 'The grey clouds go away', bow: 'Sunny, with the rainbow', newbow: 'A rainbow appears in the blue sky' };
-export const MOODS = { happy: 'Happy', calm: 'Calm', sad: 'Sad', surprised: 'Surprised', cheeky: 'Cheeky', sleepy: 'Sleepy' };
+export const SKIES = ['sun', 'grey', 'brightening', 'dayspass']; // the other places
+export const WEATHER = { sun: 'Sunny', clouding: 'Clouds come, it starts to rain', rain: 'Light rain', clearing: 'The rain slowly stops', rainbow: 'A rainbow comes out', grey: 'Grey clouds', brightening: 'The grey clouds go away', bow: 'Sunny, with the rainbow', newbow: 'A rainbow appears in the blue sky', dayspass: 'The days go by' };
+export const MOODS = { happy: 'Happy', calm: 'Calm', sad: 'Sad', surprised: 'Surprised', puzzled: 'Puzzled', cheeky: 'Cheeky', sleepy: 'Sleepy' };
 export const FRAMINGS = { wide: 'Whole set', group: 'Everyone', full: 'Whole body', medium: 'Half body', close: 'Close-up' };
 export const ANGLES = { front: { name: 'Front', deg: 0 }, frontleft: { name: 'Front left', deg: -38 }, frontright: { name: 'Front right', deg: 38 }, left: { name: 'Left side', deg: -72 }, right: { name: 'Right side', deg: 72 } };
 export const HEIGHTS = { low: 'Low', eye: 'Eye level', high: 'High' };

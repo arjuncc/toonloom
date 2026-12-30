@@ -170,6 +170,9 @@ function moved(a: ActionKey, c: Ctx): Pose {
     case 'longleaf': { // bends down for the long leaf, lifts it up and shows it proudly
       const d = hold(u, 0.16, 0.56, 0.2, 0.4), h = smooth((u - 0.42) / 0.14); return add(mix(add(up(), { aim: 0.8, headP: -0.05, headR: 0.05 * beat(u, 0.8) * (1 - d), tailF: 0.3 * beat(u, 1.1), smile: 1, mouth: 0.15 }, hands([0, 0.02, 0.27, 0.9, 0])), add(low(0), { side: 0.1, hp: 0.12, dip: 0.5, headP: 0.1, hy: -0.03, flz: 0.1, frz: 0.1, smile: 0.6 }), d), { pole: h, poleA: smooth((u - 0.55) / 0.5) - 1 });
     }
+    case 'point': { // one arm (on the side without the tail) goes out to the side, or high up to the sky; the other hand rests on the tummy
+      const w = beat(u, 0.8), up_ = c.begun ? 1 : c.low ? -0.9 : 0; return add(rest(c, 0.2), { hr: -0.03 * k, headP: -0.12 * up_ * k, headR: 0.03 * w * k, hy: 0.02 * k, tailF: 0.25 * beat(u, 0.9) * k, tailP: 0.06 * k, brow: 0.2 * k, smile: 0.8 }, hand('R', [lerp(0.29, 0.3, up_) + 0.01 * w, lerp(0.24, 0.47, up_) + 0.012 * w, 0.0, lerp(0.8, 1, up_), 0.6], k), hand('L', TUMMY, k));
+    }
     case 'guide': { // stays on the grass, lowers the leaf to the boat and pushes it along
       const d = c.begun ? 1 : smooth((u - 0.2) / 0.7), p = c.begun ? hold(u, 0.45, 2.4, 0.3, 0.6) : hold(u, 0.95, 2.2, 0.25, 0.5); return add(up(), { aim: 1, pole: 1, poleA: d, hp: 0.2 * d + 0.12 * p, sp: 0.05 * d, hy: -0.05 * d, headP: -0.12 * d, lookY: -0.3 * d, tailP: 0.12 * d, tailF: 0.15 * beat(u, 1.2), smile: 0.8, brow: -0.2 * p, mouth: 0.2 }, hands([0, 0.02 - 0.05 * d, 0.27 + 0.04 * p, 0.9 - 0.5 * d, 0]));
     }

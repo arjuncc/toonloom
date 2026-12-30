@@ -37,7 +37,7 @@ Never copy, print or send the keys. The scripts read them by themselves.
 - **Title and jingle come after the story.** Subtitles are off.
 - **Only characters from the folder `character-list`.** If a storyboard needs a new one, everything stops with "NEW CHARACTER NEEDED" and the user is asked. Nothing is made before their yes.
 - **Minnu, Mittu, Kunju and Chikku lead.** Kathu, Kittu and Appu are switched off for now.
-- **A second agent checks every finished video**, and real faults are corrected.
+- **An independent agent verifies every finished video** before the title goes on (a report with VERDICT: PASS, or `finish.mjs` refuses). Real faults are corrected and the new file is verified again.
 - **Never save over a project the user has changed.** `mampazhv` (Episode 01) and `olichu02` (Episode 02) are the user's own.
 
 ### The voices
@@ -136,7 +136,7 @@ Now and then ask for `[prog, made]`. When it is done, `made` gives the path of t
 
 ### 7. Second look
 
-Let another agent check the finished video against the storyboard and `lessons.md`. Check its findings yourself, correct the real ones and save again. If only the sound changed, `data/episodes/resound.mjs` swaps it in seconds.
+A fresh, independent agent checks the finished video against the storyboard and `lessons.md` and writes `data/episodes/<short>/checks/<video name>.md`, first line `VERDICT: PASS` or `VERDICT: FAIL`. Correct the real faults, save again and have the new file checked: step 8 refuses a video without a PASS. If only the sound changed, `data/episodes/resound.mjs` swaps it in seconds.
 
 ### 8. Title, last check, tidy up
 
@@ -149,7 +149,7 @@ Expect 1080 x 1920, 30 pictures a second, 70 seconds and no silent gap in the st
 
 ## What is done
 
-All six videos are in `data/exports`, each 70 seconds, with the title at the end.
+All ten videos are in `data/exports`, each 70 seconds (Episode 07 has 115, Episode 08 has 80), with the title at the end.
 
 | Episode | Video | Project | Scripts in `data/episodes` |
 |---|---|---|---|
@@ -159,6 +159,10 @@ All six videos are in `data/exports`, each 70 seconds, with the title at the end
 | 04 Red ball | `minnu-episode-04-red-ball-title-at-end.mp4` | `pantu04` | `pantu` |
 | 05 Rain | `minnu-episode-05-rain-title-at-end.mp4` | `mazha05` | `mazha` |
 | 06 Boat | `minnu-episode-06-boat-title-at-end.mp4` | `vallam06` | `vallam` |
+| 07 Butterfly (115 seconds) | `minnu-episode-07-butterfly-title-at-end.mp4` | `puzhu07` | `puzhu` |
+| 08 Whose shadow (80 seconds) | `minnu-episode-08-shadow-title-at-end.mp4` | `nizhal08` | `nizhal` |
+| 09 Mirror | `minnu-episode-09-mirror-title-at-end.mp4` | `kannad09` | `kannadi` |
+| 10 Grandpa Fish's gift | `minnu-episode-10-gift-title-at-end.mp4` | `meenam10` | `meen` |
 
 Episodes 01 and 02 were built before the shared kit. Copy from 03 to 06 instead.
 

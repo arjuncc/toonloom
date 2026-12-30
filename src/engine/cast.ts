@@ -92,6 +92,7 @@ export const DESIGNS: Record<CharKey, Design | Look> = {
   malu: { key: 'malu', plan: 'flat', scale: 1.25, headTop: 1.55, headMid: 1.12 }, july: { key: 'july', plan: 'flat', scale: 1.25, headTop: 1.62, headMid: 1.12 }, // the grown-ups, drawn in flatmum.ts
   kunju: { key: 'kunju', plan: 'flat', scale: 0.66, headTop: 1.45, headMid: 0.97 }, // the chick, drawn in flatchick.ts
   chikku: { key: 'chikku', plan: 'flat', scale: 1.01, headTop: 1.38, headMid: 1.02 }, // the squirrel, drawn in flatchikku.ts
+  kakkachan: { key: 'kakkachan', plan: 'flat', scale: 1.04, headTop: 1.4, headMid: 1.06 }, // the crow, drawn in flatcrow.ts
   kathu2d: { key: 'kathu2d', plan: 'flat', scale: 1, headTop: 1.55, headMid: 1.1 }, kittu2d: { key: 'kittu2d', plan: 'flat', scale: 0.86, headTop: 1.55, headMid: 1.1 }, appu2d: { key: 'appu2d', plan: 'upright', scale: 0.84, headTop: 1.5, headMid: 1.1 },
   appu: {
     key: 'appu', plan: 'biped', scale: 0.86, joints: sqJoints, parts: sqParts,

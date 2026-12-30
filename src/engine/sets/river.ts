@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import type { SetView } from './index';
 import { spotAt } from '../places';
-import { deckHeight, DECK_END, RIVER as PIC } from '../river';
+import { deckHeight, DECK_END, RIVER } from '../river';
+import type { Pic } from '../orchard';
 import { heavens } from './mango';
 import { skyAt } from '../toys';
 import { lerp, type Scene } from '../types';
 
-type Pen = CanvasRenderingContext2D; type P = [number, number]; const EYE = (PIC.floor - PIC.sky) / PIC.s, FINE = 2, INK = 'rgb(30,26,24)'; // FINE: the stored picture is this much larger than PIC says
+type Pen = CanvasRenderingContext2D; type P = [number, number]; const PIC = RIVER, EYE = (PIC.floor - PIC.sky) / PIC.s, FINE = 2, INK = 'rgb(30,26,24)'; // FINE: the stored picture is this much larger than PIC says
 const sheet = (w: number, h: number, draw: (c: Pen) => void) => { const e = document.createElement('canvas'); e.width = w; e.height = h; const c = e.getContext('2d', { willReadFrequently: true })!; c.lineJoin = c.lineCap = 'round'; draw(c); return e; };
 const tex = (e: HTMLCanvasElement) => { const m = new THREE.CanvasTexture(e); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; return m; };
 const path = (c: Pen, p: P[]) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
@@ -28,8 +29,10 @@ const reeds = (img: CanvasImageSource) => { const [x0, y0, x1, y1] = REED_BOX, w
   c.drawImage(img, x0 * FINE, y0 * FINE, w, h, 0, 0, w, h); const d = c.getImageData(0, 0, w, h), p = d.data, up = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
   for (let i = 0; i < p.length; i += 4) { const X = ((i / 4) % w) / FINE + x0, Y = Math.floor(i / 4 / w) / FINE + y0, gx = (X - 2330) * 4, gy = (Y - 850) * 4, r = p[i], g = p[i + 1], b = p[i + 2]; let a = Math.max(up(124 - r, 0, 14) * up(176 - g, 0, 14), up(r - g * 1.04, 0, 8), up(92 - (r + g + b) / 3, 0, 16)); if (gx < 385 && gy < 495) a = 0; if (gy < 212 && gx > 880 && gx < 1070) a = 0; p[i + 3] = 255 * a; } c.putImageData(d, 0, 0); }); };
 /** White where the picture shows water, but not on the leaves and flowers that float on it. */
-const waters = (img: CanvasImageSource) => sheet(PIC.w / 2, PIC.h / 2, c => { c.drawImage(img, 0, 0, PIC.w / 2, PIC.h / 2); const d = c.getImageData(0, 0, PIC.w / 2, PIC.h / 2), p = d.data; for (let i = 0; i < p.length; i += 4) { const y = i / 4 / (PIC.w / 2), r = p[i], g = p[i + 1], b = p[i + 2], v = y > 305 && b > r + 14 && b >= g - 8 && g > r ? 255 : 0; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; } c.putImageData(d, 0, 0); });
-const flow = () => new THREE.ShaderMaterial({ depthWrite: false, toneMapped: false, uniforms: { map: { value: null }, wet: { value: null }, t: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+export const waters = (img: CanvasImageSource, PIC: Pic = RIVER, top = 305, slack = 8, trim = 0) => sheet(PIC.w / 2, PIC.h / 2, c => { c.drawImage(img, 0, 0, PIC.w / 2, PIC.h / 2); const d = c.getImageData(0, 0, PIC.w / 2, PIC.h / 2), p = d.data; for (let i = 0; i < p.length; i += 4) { const y = i / 4 / (PIC.w / 2), r = p[i], g = p[i + 1], b = p[i + 2], v = y > top && b > r + 14 && b >= g - slack && g > r ? 255 : 0; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; }
+  if (trim) for (const step of [4, (PIC.w / 2) * 4]) { const old = p.slice(); for (let i = 0; i < p.length; i += 4) for (let k = -trim; k <= trim; k++) if (old[i + k * step] === 0) { p[i] = p[i + 1] = p[i + 2] = 0; break; } } // keeps the moving water a little away from outlines, which would tear
+  c.putImageData(d, 0, 0); if (trim) { c.filter = 'blur(4px)'; c.drawImage(c.canvas, 0, 0); c.filter = 'none'; } });
+export const flow = (PIC: Pic = RIVER) => new THREE.ShaderMaterial({ depthWrite: false, toneMapped: false, uniforms: { map: { value: null }, wet: { value: null }, t: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `varying vec2 at; uniform sampler2D map, wet; uniform float t; uniform vec3 tint; const vec2 SIZE = vec2(${PIC.w}., ${PIC.h}.);
     float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
     void main() { vec2 p = vec2(at.x, 1. - at.y) * SIZE; float near = smoothstep(600., 1500., p.y), k = .45 + near, m = texture2D(wet, at).r;

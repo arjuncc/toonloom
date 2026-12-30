@@ -8,18 +8,18 @@ import { HOP } from './toys';
 import { clamp, lerp, smooth, type ActionKey } from './types';
 
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor, PI } = Math;
-const add = (p: Pose, ...o: Partial<Pose>[]): Pose => { const r = { ...p } as Pose; for (const q of o) for (const k in q) r[k] = (r[k] ?? 0) + (q[k] as number); return r; };
-const wings = (open: number, up = 0, ahead = 0, bend = 0): Partial<Pose> => ({ flx: open, frx: open, fly: up, fry: up, flz: ahead, frz: ahead, flp: bend, frp: bend });
-const wingL = (open: number, up = 0, ahead = 0, bend = 0): Partial<Pose> => ({ flx: open, fly: up, flz: ahead, flp: bend }), wingR = (open: number, up = 0, ahead = 0, bend = 0): Partial<Pose> => ({ frx: open, fry: up, frz: ahead, frp: bend });
-const chance = (n: number) => { const x = sin(n * 127.1 + 11.7) * 43758.5; return x - floor(x); };
+export const add = (p: Pose, ...o: Partial<Pose>[]): Pose => { const r = { ...p } as Pose; for (const q of o) for (const k in q) r[k] = (r[k] ?? 0) + (q[k] as number); return r; };
+export const wings = (open: number, up = 0, ahead = 0, bend = 0): Partial<Pose> => ({ flx: open, frx: open, fly: up, fry: up, flz: ahead, frz: ahead, flp: bend, frp: bend });
+export const wingL = (open: number, up = 0, ahead = 0, bend = 0): Partial<Pose> => ({ flx: open, fly: up, flz: ahead, flp: bend }), wingR = (open: number, up = 0, ahead = 0, bend = 0): Partial<Pose> => ({ frx: open, fry: up, frz: ahead, frp: bend });
+export const chance = (n: number) => { const x = sin(n * 127.1 + 11.7) * 43758.5; return x - floor(x); };
 /** A look that jumps to a new place, rests there, and jumps again: -1 to 1. */
-function jerk(t: number, every: number, salt: number) { const n = floor(t / every), start = chance(n + salt) * every * 0.45, k = smooth((t - n * every - start) / 0.1); return lerp(chance(n - 1 + salt * 3.1), chance(n + salt * 3.1), k) * 2 - 1; }
+export function jerk(t: number, every: number, salt: number) { const n = floor(t / every), start = chance(n + salt) * every * 0.45, k = smooth((t - n * every - start) / 0.1); return lerp(chance(n - 1 + salt * 3.1), chance(n + salt * 3.1), k) * 2 - 1; }
 /** Goes up quickly and down again: 1 between from and to. */
-const hold = (u: number, from: number, to: number, into = 0.12, out = into) => smooth((u - from) / into) * (1 - smooth((u - to) / out));
-const bump = (x: number) => (x > 0 && x < 1 ? sin(PI * x) : 0);
+export const hold = (u: number, from: number, to: number, into = 0.12, out = into) => smooth((u - from) / into) * (1 - smooth((u - to) / out));
+export const bump = (x: number) => (x > 0 && x < 1 ? sin(PI * x) : 0);
 
 /** One foot: z ahead, y up, p how the toes hang. */
-const step = (f: 'bl' | 'br', s: { z: number; y: number; p: number }): Partial<Pose> => ({ [f + 'z']: s.z, [f + 'y']: s.y, [f + 'p']: s.p * 0.75 });
+export const step = (f: 'bl' | 'br', s: { z: number; y: number; p: number }): Partial<Pose> => ({ [f + 'z']: s.z, [f + 'y']: s.y, [f + 'p']: s.p * 0.75 });
 /** The head stays where it is while the body moves on under it, then is pushed forward. s: steps taken, long: the length of one. */
 const held = (s: number, long: number) => { const q = s - floor(s), R = 0.62; return R * long * (q < R ? 0.5 - q / R : -0.5 + smooth((q - R) / (1 - R))); };
 
@@ -67,15 +67,15 @@ function peck(c: Ctx, turn = 0): Pose {
   return add(stand(c, 0.5 * (1 - k)), tipped(k, tap), { aim: 1, mouth: 0.38 * max(0, tap - 0.4) + chew, hw: turn * (n % 2 ? 0.12 : -0.12) * k, headY: 0.2 * jerk(c.t, 1.4, 9) * (1 - k), smile: 0.3 });
 }
 /** A wing tip lifted to the beak, the cheek or the tummy. */
-const TO_BEAK = [1, 0.42, 2.55] as const, TO_CHEEK = [1, 0.85, 1.72] as const, ON_TUMMY = [0.92, -0.45, 2.45] as const;
-const part = (w: readonly [number, number, number], k: number, j = 0): [number, number, number] => [w[0] * k, w[1] + j, w[2]];
-const beat = (u: number, hz: number) => sin(u * TAU * hz);
+export const TO_BEAK = [1, 0.42, 2.55] as const, TO_CHEEK = [1, 0.85, 1.72] as const, ON_TUMMY = [0.92, -0.45, 2.45] as const;
+export const part = (w: readonly [number, number, number], k: number, j = 0): [number, number, number] => [w[0] * k, w[1] + j, w[2]];
+export const beat = (u: number, hz: number) => sin(u * TAU * hz);
 
 /** Chasing its tail: round and round with little steps. */
 export function spunChick(u: number, dur: number): Partial<Pose> { const go = clamp((u - 0.25) / max(0.5, dur - 0.65), 0, 1), e = go < 0.12 ? (go * go) / 0.24 : go > 0.88 ? 0.88 - (1 - go) * (1 - go) / 0.24 : go - 0.06, turns = TAU * max(1, Math.round(dur / 1.5)); return { spin: turns * clamp(e / 0.88, 0, 1), turns, curl: 0 }; }
 
 /** The same pose with left and right changed over, so that turned to the other side it still uses the wing we can see. The drawing itself is never turned over. */
-function other(p: Pose): Pose { const r = { ...p }; for (const [a, b] of [['fl', 'fr'], ['bl', 'br']]) for (const k of 'xyzp') { const m = k === 'x' && a === 'bl' ? -1 : 1; r[a + k] = m * (p[b + k] ?? 0); r[b + k] = m * (p[a + k] ?? 0); } for (const k of ['headY', 'headR', 'hr', 'hw', 'hx', 'lookX', 'tailF', 'flopS']) r[k] = -(p[k] ?? 0); return r; }
+export function other(p: Pose): Pose { const r = { ...p }; for (const [a, b] of [['fl', 'fr'], ['bl', 'br']]) for (const k of 'xyzp') { const m = k === 'x' && a === 'bl' ? -1 : 1; r[a + k] = m * (p[b + k] ?? 0); r[b + k] = m * (p[a + k] ?? 0); } for (const k of ['headY', 'headR', 'hr', 'hw', 'hx', 'lookX', 'tailF', 'flopS']) r[k] = -(p[k] ?? 0); return r; }
 const ONE_WING = new Set<ActionKey>(['whisper', 'shy', 'cry', 'talk', 'wave']);
 export const chickAct = (a: ActionKey, c: Ctx): Pose => (c.left && ONE_WING.has(a) ? other(moved(a, c)) : moved(a, c));
 

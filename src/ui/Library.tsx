@@ -1,3 +1,4 @@
+import { SUN } from '../engine/light';
 import { useState } from 'react';
 import { ACTIONS, canDo, CHARACTERS, KINDS, SETS, THINGS } from '../../shared/catalog.mjs';
 import { shown } from '../engine/evaluate';
@@ -30,8 +31,8 @@ function Build() {
     <h2>{doer ? `Actions for ${name}` : 'Actions'}</h2>
     <label className="find"><Icon n="search" /><input type="search" aria-label="Find an action" placeholder="Find an action" value={look} onChange={e => setLook(e.target.value)} /></label>
     {acts.map(({ g, list }) => <section key={g} aria-label={g}><h3>{g}</h3><div className="acts">{list.map(([k, a]) => <button key={k} disabled={!doer} title={doer ? `${name}: ${a.name}` : 'Add a character first'} onClick={() => addAction(k, doer)}><img src={`/thumbs/${doer && OWN.has(doer) ? doer + '/' : flat ? '2d/' : ''}act-${k}.jpg`} alt="" loading="lazy" />{a.name}</button>)}</div></section>)}
-    {flat && !q && [['Things to play with', true], ['Things to hide behind', false]].map(([title, toy]) => <section key={title as string}><h2>{title}</h2><div className="acts">{(Object.keys(THINGS) as ThingKey[]).filter(k => Boolean((THINGS as any)[k].toy) === toy && (!(THINGS as any)[k].set || (THINGS as any)[k].set === scene.set)).map(k => <button key={k} title={`Add ${THINGS[k].name.toLowerCase()} to this scene`} onClick={() => addThing(k)}><img src={`/thumbs/2d/thing-${k}.jpg`} alt="" loading="lazy" />{THINGS[k].name}</button>)}</div></section>)}
+    {flat && !q && [['Things to play with', true], ['Things to hide behind', false]].map(([title, toy]) => <section key={title as string}><h2>{title}</h2><div className="acts">{(Object.keys(THINGS) as ThingKey[]).filter(k => Boolean((THINGS as any)[k].toy) === toy && !(THINGS as any)[k].old && (k !== 'sunbeams' || SUN[scene.set]) && (!(THINGS as any)[k].set || (THINGS as any)[k].set === scene.set) && (!(THINGS as any)[k].sets || (THINGS as any)[k].sets.includes(scene.set))).map(k => <button key={k} title={`Add ${THINGS[k].name.toLowerCase()} to this scene`} onClick={() => addThing(k)}><img src={`/thumbs/2d/thing-${k}.jpg`} alt="" loading="lazy" />{THINGS[k].name}</button>)}</div></section>)}
     {!acts.length && <p className="none">No action matches “{look.trim()}”.</p>}
   </div>;
 }
-const OWN = new Set(['mittu', 'kunju', 'chikku', 'malu', 'july']); // friends with their own pictures on the buttons
+const OWN = new Set(['mittu', 'kunju', 'chikku', 'malu', 'july', 'kakkachan']); // friends with their own pictures on the buttons

@@ -6,17 +6,26 @@ import { ACTIONS, SETS } from '../../shared/catalog.mjs';
 import { airOf, leaps, skidOf, type Plan as Build, type Posture } from './actions';
 import { DESIGNS } from './cast';
 import { dashAt } from './chikku';
+import { FLY } from './crow';
 import { trailing } from './flatchikku';
 import { MUMS } from './flatpen';
 import { BRANCH, groundHeight } from './sets/ground';
 import { climbAt, LANDS, onBranch } from './orchard';
-import { butterflyAt } from './brook';
+import { LOOKS, lifeSpot } from './life';
 import { BANK, boatAt, DECK_END, deckZ } from './river';
 import { ballAt, bubbleAt } from './toys';
 import { clamp, lerp, smooth, yard, type ActionClip, type Actor, type ActionKey, type Scene, type SetKey, type Spot } from './types';
 
 export interface Seg { action: ActionKey; start: number; end: number; from: Spot; to: Spot; posture: Posture; clip?: ActionClip; bend?: Spot[]; run?: number[]; dash?: boolean }
 interface Plan { segs: Seg[]; turns: number[] } // turns: the way each part ends up facing
+/** The low branch of the small tree (sets/things.ts), where Kakkachan sits: how high he stands there, or 0 beside it. */
+export const PERCH = { x: 0.98, y: 1.215, reach: 0.5 };
+export function perchAt(scene: Scene, x: number, z: number) { for (const q of scene.things ?? []) if (q.kind === 'lowbranch') { const s = q.size ?? 1; if (Math.abs(x - q.x - (q.flip ? -1 : 1) * PERCH.x * s) < PERCH.reach * s && Math.abs(z - q.z) < 0.45) return PERCH.y * s; } return 0; }
+/** Up, through the air in a soft bow, and down on both feet; from the branch to the grass he only glides down. */
+function flightAt(g: Seg, scene: Scene, t: number) {
+  const d = g.end - g.start, v = clamp((t - g.start - FLY.up) / Math.max(0.2, d - FLY.up - FLY.down), 0, 1), h = (q: Spot) => Math.max(groundHeight(scene.set, q.x, q.z), perchAt(scene, q.x, q.z)), y0 = h(g.from), y1 = h(g.to), len = dist(g.from, g.to);
+  return lerp(y0, y1, smooth(v)) + 4 * v * (1 - v) * (0.22 + 0.13 * Math.min(len, 5)) * (y0 > y1 + 0.3 ? 0.55 : 1) * (scene.actors.flatMap(a => a.clips).find(c => c.action === 'fly' && Math.abs(c.start - g.start) < 0.01)?.high ?? 1);
+}
 export const travels = (a: ActionKey) => Boolean((ACTIONS as any)[a].travels);
 export const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -26,7 +35,7 @@ function timeline(a: Actor): Seg[] {
   const rest = (until: number) => { if (until > time + 1e-4 || !out.length) out.push({ action: 'idle', start: time, end: until, from: at, to: at, posture }); time = Math.max(time, until); };
   for (const c of [...a.clips].sort((p, q) => p.start - q.start)) {
     if (c.start > time + 1e-4) rest(c.start);
-    if (['sit', 'bat', 'wash', 'roll', 'shy', 'count', 'hide', 'rustle'].includes(c.action) && !(c.action === 'shy' && MUMS.has(a.char))) posture = 'sit'; else if (c.action === 'sleep') posture = 'lie'; else if (['walk', 'run', 'trot', 'jump', 'pounce', 'sniff', 'stand', 'dance', 'cheer', 'eat', 'play', 'stretch', 'bounce', 'slide', 'chase', 'yarn', 'peek', 'tug', 'whisper', 'spin', 'hop', 'peck', 'scratch', 'flap', 'shake', 'tumble', 'nibble', 'bury', 'flick', 'belly', 'pep', 'shy', 'point', 'climb', 'nudge', 'tiptoe', 'tap', 'bow', 'longleaf', 'guide', 'flower', 'clear'].includes(c.action)) posture = 'stand';
+    if (['sit', 'bat', 'wash', 'roll', 'shy', 'count', 'hide', 'rustle'].includes(c.action) && !(c.action === 'shy' && MUMS.has(a.char))) posture = 'sit'; else if (c.action === 'sleep') posture = 'lie'; else if (['walk', 'run', 'trot', 'jump', 'fly', 'pounce', 'sniff', 'stand', 'dance', 'cheer', 'eat', 'play', 'stretch', 'bounce', 'slide', 'chase', 'yarn', 'peek', 'tug', 'whisper', 'spin', 'hop', 'peck', 'scratch', 'flap', 'shake', 'tumble', 'nibble', 'bury', 'flick', 'belly', 'pep', 'shy', 'point', 'climb', 'nudge', 'tiptoe', 'tap', 'bow', 'longleaf', 'guide', 'flower', 'clear'].includes(c.action)) posture = 'stand';
     const to = travels(c.action) && c.to ? { x: c.to.x, z: c.to.z } : at;
     out.push({ action: c.action, start: Math.max(time, c.start), end: c.start + c.duration, from: at, to, posture, clip: c, dash: a.char === 'chikku' && c.action === 'trot' });
     at = to; time = Math.max(time, c.start + c.duration);
@@ -56,6 +65,7 @@ function skidAt(u: number, dur: number) {
 export function progress(g: Seg, t: number) {
   if (!isFinite(g.end) || (g.from === g.to && !leaps(g.action))) return 0; // a jump on the spot still goes up
   const d = g.end - g.start, u = clamp(t - g.start, 0, d);
+  if (g.action === 'fly') return smooth(clamp((u - FLY.up) / Math.max(0.2, d - FLY.up - FLY.down), 0, 1)) * 0.5 + 0.5 * clamp((u - FLY.up) / Math.max(0.2, d - FLY.up - FLY.down), 0, 1);
   if (leaps(g.action)) return airOf(g.action, u, d);
   if (g.action === 'slide' || g.action === 'belly') return skidAt(u / d, d);
   if (g.dash) return dashAt(u, d).k;
@@ -89,10 +99,10 @@ export function writtenSpot(a: Actor, t: number): Spot { const s = timeline(a), 
 // ------------------------------------------------------------------ which way they face
 function facing(f: string | undefined, from: Spot, scene: Scene, self: Actor, t: number, keep: number): number {
   if (f === 'mango') { const x = LANDS.x - from.x; return Math.abs(x) < 0.3 ? keep : Math.sign(x) * 0.95; }
-  if (f === 'sky') return keep;
+  if (f === 'sky') return keep; if (f === 'shadow') return Math.abs(keep) > 2 ? 0 : clamp(keep, -0.95, 0.95); // half towards us, for that is where it lies
   if (f === 'ball' || f === 'bubble') { const q = f === 'ball' ? ballAt(scene, t + 0.2) : bubbleAt(scene, t + 0.2), x = q ? q.x - from.x : 0; return Math.abs(x) < 0.25 ? keep : Math.sign(x) * 0.95; }
   if (f === 'boat') { const x = (boatAt(scene, t + 0.2)?.x ?? from.x) - from.x; return Math.abs(x) < 0.25 ? keep : Math.sign(x) * 0.95; }
-  if (f === 'butterfly') { const x = (butterflyAt(scene, t + 0.2)?.x ?? from.x) - from.x; return Math.abs(x) < 0.25 ? keep : Math.sign(x) * 0.95; }
+  if (f && LOOKS.includes(f)) { const x = (lifeSpot(scene, f, t + 0.2)?.x ?? from.x) - from.x; return Math.abs(x) < 0.25 ? keep : Math.sign(x) * 0.95; }
   switch (f) {
     case undefined: case '': return keep;
     case 'camera': return 0; case 'left': return -Math.PI / 2; case 'right': return Math.PI / 2; case 'away': return Math.PI;
@@ -105,10 +115,10 @@ export const turn = (a: number, b: number, k: number) => { let d = (b - a) % (2 
 export const PERFORM = new Set<ActionKey>(['sing', 'dance', 'wave', 'cheer', 'laugh', 'cry', 'spin']);
 const startFace = (a: Actor, scene: Scene, s: Seg[]) => facing(a.face, s[0].from, scene, a, 0, 0.5);
 /** Drawn from every side, like clay figures, and not turned over like paper ones. */
-const ALLROUND = new Set<string>(['kunju', 'chikku']);
+const ALLROUND = new Set<string>(['kunju', 'chikku', 'kakkachan']);
 const BOWL = { x: 0, z: 0.05 };
 /** Over the bridge a friend is seen from the side: the bridge leads away from us, and nobody should cross it with their back to the audience. */
-const wayOf = (g: Seg, k: number, scene: Scene) => (scene.set === 'river' && Math.min(g.from.x, g.to.x) < DECK_END.x - 0.2 && Math.abs(g.to.x - g.from.x) > 0.3 ? Math.sign(g.to.x - g.from.x) * 1.45 : course(g, k));
+const wayOf = (g: Seg, k: number, scene: Scene) => (g.action === 'fly' && Math.abs(g.to.x - g.from.x) > 0.3 ? Math.sign(g.to.x - g.from.x) * Math.min(1, Math.abs(course(g, k))) /* half towards us, so that both wings are seen */ : scene.set === 'river' && Math.min(g.from.x, g.to.x) < DECK_END.x - 0.2 && Math.abs(g.to.x - g.from.x) > 0.3 ? Math.sign(g.to.x - g.from.x) * 1.45 : course(g, k));
 function headings(a: Actor, scene: Scene, s: Seg[]) {
   let prev = startFace(a, scene, s);
   return s.map(g => {
@@ -134,6 +144,7 @@ export function bodyAt(a: Actor, scene: Scene, t: number) {
   const plan = planOf(a, scene), s = plan.segs, i = segAt(s, t), g = s[i], set = scene.set;
   const k = progress(g, t), { x, z } = along(g, k), heading = headingAt(a, scene, plan, i, k, t);
   if (g.action === 'climb' && set === 'mango' && g.from !== g.to && isFinite(g.end)) { const c = climbAt(g.from, g.to, t - g.start, g.end - g.start); return { s, i, g, k, x: c.x, y: c.y, z: c.z, heading: c.heading, climb: c }; }
+  if (g.action === 'fly') { const f = flightAt(g, scene, t); return { s, i, g, k, x, y: f, z, heading, climb: undefined }; }
   let y: number;
   if (set === 'mango' && g.from !== g.to && onBranch(g.from.z) && !onBranch(g.to.z)) { const q = clamp((t - g.start) / 0.6, 0, 1); return { s, i, g, k, x, y: groundHeight(set, g.from.x, g.from.z) * (1 - q * q), z, heading, climb: undefined }; } // hops down from the branch and is off
   if (leaps(g.action)) {
@@ -143,7 +154,7 @@ export function bodyAt(a: Actor, scene: Scene, t: number) {
     y = 0; const dx = Math.sin(heading) * 0.28, dz = Math.cos(heading) * 0.28;
     for (let n = -2; n <= 2; n++) y += groundHeight(set, x + (dx * n) / 2, z + (dz * n) / 2) / 5;
     y = lerp(y, groundHeight(set, x, z), Math.max(smooth(1 - k * 12), smooth((k - 0.92) / 0.08)));
-  } else y = groundHeight(set, x, z);
+  } else y = Math.max(groundHeight(set, x, z), a.char === 'kakkachan' ? perchAt(scene, x, z) : 0);
   return { s, i, g, k, x, y, z, heading, climb: undefined };
 }
 
@@ -171,7 +182,7 @@ const GAP = 0.07; // air between two friends
 const few = (g: Seg) => Math.min(0.12, 0.25 / Math.max(dist(g.from, g.to), 0.1));
 /** Solid things in each set. Low ones only stop feet. */
 const SOLID: Record<SetKey, { x: number; z: number; r: number; low?: boolean }[]> = {
-  meadow: [{ x: -3.75, z: -2.75, r: 0.8 }, { x: 3.7, z: -1.5, r: 0.1 }], treehouse: [{ x: -0.7, z: -3.75, r: 2.6 }], room: [{ ...BOWL, r: 0.48, low: true }, { x: -2.55, z: -1.6, r: 0.42 }], garden: [{ x: -3.75, z: -2.6, r: 0.45 }, { x: 3.7, z: -2.7, r: 0.95 }], mango: [{ x: -2.5, z: -1.75, r: 0.6 }, { ...LANDS, r: 0.42, low: true }], river: [], path: [], oldtree: [{ x: 4.8, z: -0.35, r: 1.15 }], // and nobody stands where the mango comes down
+  meadow: [{ x: -3.75, z: -2.75, r: 0.8 }, { x: 3.7, z: -1.5, r: 0.1 }], treehouse: [{ x: -0.7, z: -3.75, r: 2.6 }], room: [{ ...BOWL, r: 0.48, low: true }, { x: -2.55, z: -1.6, r: 0.42 }], garden: [{ x: -3.75, z: -2.6, r: 0.45 }, { x: 3.7, z: -2.7, r: 0.95 }], mango: [{ x: -2.5, z: -1.75, r: 0.6 }, { ...LANDS, r: 0.42, low: true }], river: [], path: [], shore: [], underwater: [], oldtree: [{ x: 4.8, z: -0.35, r: 1.15 }], // and nobody stands where the mango comes down
 };
 const WALLS: Partial<Record<SetKey, [number, number, number][]>> = { room: [[1, 0, -3.3], [-1, 0, -3.3], [0, 1, -2.4]] }; // nx, nz, least distance along it
 
@@ -200,7 +211,7 @@ function keepApart(scene: Scene, all: Map<Actor, Plan>, style: number): number {
   const discs = (n: number, j: number) => { let c = seen[n][j]; if (!c || c.v !== edits[n]) c = seen[n][j] = { v: edits[n], d: outline(n, j) }; return c.d; };
   const outline = (n: number, j: number): Disc[] => {
     const a = cast[n], q = table[n][j], p = along(q.g, q.k), h = headingAt(a, scene, all.get(a)!, q.i, q.k, times[j]), d = DESIGNS[a.char], sx = Math.sin(h), sz = Math.cos(h);
-    const own = d.key === 'kunju' ? CHICK : d.key === 'chikku' ? SQUIRREL : MUMS.has(d.key) ? MUM : SHAPES[d.plan], shape = own[q.g.action] ?? own[q.g.posture], out: Disc[] = shape.map(([f, r, up]) => ({ x: p.x + sx * f * d.scale, z: p.z + sz * f * d.scale, r: r * d.scale, up }));
+    const own = d.key === 'kunju' || d.key === 'kakkachan' ? CHICK : d.key === 'chikku' ? SQUIRREL : MUMS.has(d.key) ? MUM : SHAPES[d.plan], shape = own[q.g.action] ?? own[q.g.posture], out: Disc[] = shape.map(([f, r, up]) => ({ x: p.x + sx * f * d.scale, z: p.z + sz * f * d.scale, r: r * d.scale, up }));
     if (d.key === 'chikku') { const w = q.g.action in SQUIRREL ? q.g.action : q.g.posture, t = w in TAIL ? TAIL[w] : TAIL.stand; if (t) out.push({ x: p.x + (ONE_SIDE.has(q.g.action) ? (sx < -0.02 ? 1 : -1) : trailing(h)) * Math.max(0.88, Math.abs(sx)) * t[0] * d.scale, z: p.z - 0.1 * d.scale, r: t[1] * d.scale, up: true }); }
     return out;
   };

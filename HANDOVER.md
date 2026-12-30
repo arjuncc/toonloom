@@ -82,10 +82,11 @@ The name is **Minnu & Mittu**. The storyboards still say "Minnu & Friends"; that
 | July ജൂലൈ | Mother dog, red bow, purple collar | Not in an episode yet |
 
 - **Switched off for now:** Kathu, Kittu and Appu, and the whole 3D screen. They are hidden, not deleted. `SHOW_OLD_FRIENDS` and `SHOW_3D` in `shared/catalog.mjs` bring them back; only on the user's wish.
-- **Drawn, but not in Toonloom yet:** Kaakku the crow (`ref-img/kakku`) and Tuttu the puppy (`ref-img/tuttu`). Kaakku waits for the user's yes to a proposal: flying, no teeth, wing tips as hands, nearly as tall as Minnu.
-- **Minnaminni the butterfly** appears only in the rainbow film. She came from its storyboard and is not one of the approved characters. The user left that film as it is.
+- **Drawn, but not in Toonloom yet:** Kakkachan the crow (`ref-img/kakkachan`; his only name, never Kaakku or Kakku) and Tuttu the puppy (`ref-img/tuttu`). Kakkachan is a wise adult; the user said yes to him on 30 December 2026 for the crow's mirror story, which comes after Episode 08.
+- **Minnaminni the butterfly** appears only in the rainbow film. She came from its storyboard and is not one of the approved characters. The user left that film as it is, and her button is gone from the app.
+- **Paru the butterfly** (പാറു), a small green **caterpillar** that does not speak, and the **new butterfly** it turns into were approved by the user for Episode 07 only. Their look comes from the user's own sheets in `ref-img/paru` and `ref-img/catepiller`. Ask again before using them in another episode.
 
-The approved characters are in `character-list/minnu-and-friends-characters.pdf`. Their drawing sheets are in `ref-img`, one folder each.
+The characters are in `character-list/minnu-and-mittu-characters.pdf`. Minnu, Mittu, Kunju, Chikku, Malu and July may be in every episode; the others in it (Kakkachan, Paru, Grandpa Fish, the small parts, Tuttu and the three who are switched off) still need the user's yes for each episode. Their drawing sheets are in `ref-img`, one folder each.
 
 ### New characters are blocked
 
@@ -127,7 +128,7 @@ node data/episodes/common/cast.mjs storyboard/<file>.md
 
 - The title and its jingle come after the story, not before it.
 - Subtitles are off.
-- A second agent checks the finished video, and real faults are corrected.
+- An independent agent verifies every finished video before the title goes on (a report with VERDICT: PASS, or `finish.mjs` refuses); real faults are corrected and the new file is verified again.
 
 **Working together**
 
@@ -139,7 +140,7 @@ node data/episodes/common/cast.mjs storyboard/<file>.md
 
 All are in `data/exports`.
 
-### Episodes: 1080 x 1920, 70 seconds, title at the end
+### Episodes: 1080 x 1920, 70 seconds (Episode 07: 115, Episode 08: 80), title at the end
 
 | Episode | Video | Project | Scripts in `data/episodes` |
 |---|---|---|---|
@@ -149,6 +150,10 @@ All are in `data/exports`.
 | 04 Red ball, കുഞ്ഞുവിന്റെ ചുവന്ന പന്ത് | `minnu-episode-04-red-ball-title-at-end.mp4` | `pantu04` | `pantu` |
 | 05 Rain, മിന്നുവിന്റെ മഴക്കളി | `minnu-episode-05-rain-title-at-end.mp4` | `mazha05` | `mazha` |
 | 06 Boat, കുഞ്ഞുവിന്റെ വള്ളം | `minnu-episode-06-boat-title-at-end.mp4` | `vallam06` | `vallam` |
+| 07 Butterfly, പുഴുവിൽ നിന്ന് പൂമ്പാറ്റയിലേക്ക് | `minnu-episode-07-butterfly-title-at-end.mp4` | `puzhu07` | `puzhu` |
+| 08 Whose shadow, ആരുടെ നിഴലാണിത്? | `minnu-episode-08-shadow-title-at-end.mp4` | `nizhal08` | `nizhal` |
+| 09 Mirror, കാക്കച്ചന്റെ കണ്ണാടി | `minnu-episode-09-mirror-title-at-end.mp4` | `kannad09` | `kannadi` |
+| 10 Grandpa Fish's gift, മുത്തശ്ശൻ മീനിന്റെ സമ്മാനം | `minnu-episode-10-gift-title-at-end.mp4` | `meenam10` | `meen` |
 
 Episode 01 exists three times as a project:
 
@@ -248,7 +253,7 @@ The user sends a storyboard, and Claude follows the skill `minnu-episode`. In sh
 4. **Write scenes and sounds** as two small scripts, `make.mjs` and `sound.mjs`.
 5. **Look at pictures of every shot** and both sides of every cut, before saving.
 6. **Save** the project and the video.
-7. **A second agent checks it**; correct what is really wrong.
+7. **An independent agent must pass it**: it writes a report into `data/episodes/<short>/checks/`, and `finish.mjs` refuses a video without `VERDICT: PASS`. Correct what it finds, save again, have the new file checked.
 8. **Add the title** at the end, check length and loudness, and hand it over.
 
 Upright 1-minute episodes: [HANDOVER-1-minute-video.md](HANDOVER-1-minute-video.md).
@@ -346,7 +351,7 @@ Nothing has been uploaded by Claude. The user posts the videos.
 - Choose **"Yes, it's made for kids"** on YouTube. It turns off comments.
 - Play each video once with sound before posting. Claude measures the sound and lets a program write down the words, but cannot listen by ear.
 - Instagram allows five hashtags at most.
-- The Instagram descriptions for Episodes 01 to 06 were written in the chat and are not stored in the project.
+- The Instagram descriptions for Episodes 01 to 07 were written in the chat and are not stored in the project.
 
 ### Rainbow film (`minnu-special-mazhavillu-short-v4.mp4`)
 
@@ -443,7 +448,7 @@ Minnu finds a bottle of bubbles in the garden, and all the friends want to catch
 - **Episodes 01 and 02** still have the sea-like noise in their projects and in the `title-at-end` videos. Only the Shorts are clean.
 - **Episode 04** begins with "അയ്യേ!", which can sound like disgust. "ഹായ്!" was suggested; not decided.
 - **The long rainbow film** still ends with the old name.
-- **Kaakku and Tuttu**: whether and when to build them.
+- **Tuttu**: whether and when to build this puppy. (Kakkachan the crow is being built for the mirror story.)
 
 **Known weak points**
 

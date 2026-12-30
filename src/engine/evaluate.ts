@@ -12,7 +12,10 @@ import { mix, type Pose } from './pose';
 import { bodyAt, dist, PERFORM, progress, spotAt, turn, walked } from './places';
 import { mouthOf, voiced } from './visemes';
 import { climbTime, mangoAt, picOf } from './orchard';
-import { butterflyAt } from './brook';
+import { LOOKS, lifeSpot } from './life';
+import { SHINES, shinyOf } from './shine';
+import { PONDS, pondSpot } from './fish';
+import { shadowSpot } from './light';
 import { boatAt, RIVER } from './river';
 import { ballAt, bubbleAt, wandAt, wandClip } from './toys';
 import { clamp, lerp, smooth, yard, type Actor, type ActionKey, type Cue, type Project, type Scene, type SetKey, type Shot, type Spot } from './types';
@@ -38,13 +41,14 @@ export function speechOf(a: Actor, scene: Scene, cues: Cue[], local: number, abs
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 1000; };
 
 /** How fast they go, compared with the others: Kunju's legs are short, Chikku dashes. */
-const PACE: Record<string, Partial<Record<ActionKey, number>>> = { kunju: { walk: 0.86, trot: 0.68, run: 0.64, bounce: 0.75, slide: 0.8, chase: 0.68 }, chikku: { walk: 0.88, trot: 1.5, chase: 0.82 } };
+const PACE: Record<string, Partial<Record<ActionKey, number>>> = { kunju: { walk: 0.86, trot: 0.68, run: 0.64, bounce: 0.75, slide: 0.8, chase: 0.68 }, chikku: { walk: 0.88, trot: 1.5, chase: 0.82 }, kakkachan: { walk: 0.92, trot: 0.8, run: 0.62 } };
 export function suggestedDuration(a: ActionKey, from: Spot, to?: Spot, who?: string) {
   const d = (ACTIONS as any)[a];
   if (!d.travels || !to) return d.dur as number;
   if (a === 'climb') return Math.round(climbTime(from, to) * 20) / 20;
   const len = dist(from, to);
   if (a === 'pounce') return clamp(1.9 + len * 0.1, 1.9, 2.3);
+  if (a === 'fly') return Math.max(1.3, Math.round((len / d.speed + 0.75) * 20) / 20);
   if (a === 'jump') return clamp(0.75 + len * 0.22, 0.8, 1.6);
   return Math.max(0.5, Math.round((len / (d.speed * (PACE[who ?? '']?.[a] ?? 1)) + (who === 'chikku' && a === 'trot' && len > 2 ? 0.95 : 0.25)) * 20) / 20);
 }
@@ -53,6 +57,7 @@ export function suggestedDuration(a: ActionKey, from: Spot, to?: Spot, who?: str
 export function headAt(a: Actor, scene: Scene, t: number, az = 0) {
   const { g, k, x, y, z, heading } = bodyAt(a, scene, t), d = DESIGNS[a.char], rise = g.action === 'jump' ? 0.8 * k * (1 - k) : g.action === 'pounce' ? 0.5 * k * (1 - k) : 0;
   if (d.key === 'kunju') { const act = g.action, [h, f] = (({ peck: [0.62, 0.42], eat: [0.62, 0.42], sniff: [0.78, 0.3], stretch: [0.72, 0.4], walk: [0.97, 0.12], run: [1.02, 0.2], trot: [0.95, 0.2], chase: [1.12, 0.2], bat: [1.3, 0.15], bounce: [1.1, 0.12], hop: [1.02, 0.12], slide: [0.8, 0.3], pounce: [0.8, 0.25], laugh: [0.8, 0], yarn: [0.85, 0], roll: [0.62, -0.1], tumble: [0.7, 0], peek: [1.05, 0], cheer: [1.1, 0] }) as Record<string, number[]>)[act] ?? (g.posture === 'sit' ? [0.82, 0] : g.posture === 'lie' ? [0.42, 0.3] : [0.97, 0.05]), o = f * d.scale * (act in { peck: 1, eat: 1, sniff: 1, stretch: 1 } ? 0.7 : 1); return { x: x + Math.sin(heading) * o, y: y + (h + rise) * d.scale, z: z + Math.cos(heading) * o * 0.4, s: d.scale }; }
+  if (d.key === 'kakkachan') { const act = g.action, [h, f] = (({ peck: [0.5, 0.5], eat: [0.5, 0.5], sniff: [0.62, 0.42], walk: [1.04, 0.2], run: [1, 0.25], trot: [1, 0.25], hop: [1, 0.25], fly: [0.95, 0.4] }) as Record<string, number[]>)[act] ?? (g.posture === 'sit' ? [0.93, 0.08] : g.posture === 'lie' ? [0.6, 0.1] : [1.06, 0.1]), o = f * d.scale; return { x: x + Math.sin(heading) * o, y: y + (h + rise) * d.scale, z: z + Math.cos(heading) * o * 0.4, s: d.scale }; }
   if (d.key === 'chikku') { const act = g.action, [h, f] = (({ run: [0.72, 0.42], trot: [0.66, 0.42], hop: [0.66, 0.42], pounce: [0.6, 0.42], slide: [0.9, 0], belly: [0.45, 0.5], sniff: [0.5, 0.45], stretch: [0.45, 0.35], bury: [0.72, 0.25], walk: [1.02, 0.15], chase: [1.1, 0.25], bounce: [1.18, 0.1], bat: [1.1, 0.1], roll: [0.5, -0.25], tumble: [0.7, 0], laugh: [0.92, 0], spin: [0.78, 0], peek: [1.0, 0], cheer: [1.12, 0], look: [1.1, 0.05] }) as Record<string, number[]>)[act] ?? (g.posture === 'sit' ? [0.92, 0.03] : g.posture === 'lie' ? [0.4, 0.3] : [1.03, 0.07]), o = f * d.scale * (act === 'stretch' ? 0.7 : 1); return { x: x + Math.sin(heading) * o, y: y + (h + rise) * d.scale, z: z + Math.cos(heading) * o * 0.4, s: d.scale }; }
   if (MUMS.has(d.key)) { // her head is in front of the body on four feet, and nearly above it when she sits or stands up
     const act = g.action, [h, f] = (({ sniff: [0.62, 0.62], eat: [0.62, 0.62], stretch: [0.8, 0.6], pounce: [0.85, 0.5], run: [1, 0.45], trot: [1.06, 0.42], walk: [1.02, 0.44], chase: [1.02, 0.45], bounce: [1.16, 0.4], slide: [1, 0.4], wave: [1.19, 0.03], cheer: [1.4, 0.03], surprise: [1.28, 0.34], play: [1.2, 0.15], tug: d.key === 'malu' ? [1.3, 0.38] : [0.95, 0.45], yarn: [1.06, 0.2], laugh: [1.06, 0.1], sing: [1.08, 0.2], roll: [0.84, 0.5], tumble: [0.85, 0.4], peek: [1.12, 0.05], spin: d.key === 'malu' ? [1.24, 0.1] : [1.05, 0.1] }) as Record<string, number[]>)[act] ?? (g.posture === 'sit' ? [1.06, 0.2] : g.posture === 'lie' ? [0.44, 0.33] : [1.14, 0.38]), away = g.from === g.to ? Math.sin(heading) : Math.sin(heading - az), o = (away > 0.12 ? 1 : -1) * f * d.scale;
@@ -70,11 +75,12 @@ export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: numbe
   const { s, i, g, x, y, z, heading, climb } = bodyAt(a, scene, t), design = DESIGNS[a.char], drawn = design.plan === 'flat' || design.plan === 'upright', seed = hash(a.id + a.char), set = scene.set;
   const raw = (n: number): Pose => {
     const q = s[n], len = dist(q.from, q.to), u = t - q.start, dur = isFinite(q.end) ? q.end - q.start : 1e6;
-    const c: Ctx = { u: n < i ? Math.min(u, dur) : u, dur, t: absolute, dist: walked(q, progress(q, t)) / design.scale, seed, posture: q.posture, plan: design.plan, small: CUBS.has(design.key), pup: design.key === 'mittu', chick: design.key === 'kunju', squirrel: design.key === 'chikku', mum: MUMS.has(design.key) ? design.key as 'malu' | 'july' : undefined, left: (design.key === 'kunju' || design.key === 'chikku') && Math.sin(bodyAt(a, scene, q.start + 0.36).heading) < -0.15, side: drawn && q.action === 'idle' && n > 0 && SIDE.has(s[n - 1].action) && isFinite(q.end) && q.end - q.start < 0.9 && SIDE.has(s[n + 1]?.action) };
+    const c: Ctx = { u: n < i ? Math.min(u, dur) : u, dur, t: absolute, dist: walked(q, progress(q, t)) / design.scale, seed, posture: q.posture, plan: design.plan, small: CUBS.has(design.key), pup: design.key === 'mittu', chick: design.key === 'kunju', crow: design.key === 'kakkachan', squirrel: design.key === 'chikku', mum: MUMS.has(design.key) ? design.key as 'malu' | 'july' : undefined, left: (design.key === 'kunju' || design.key === 'kakkachan' || design.key === 'chikku') && Math.sin(bodyAt(a, scene, q.start + 0.36).heading) < -0.15, side: drawn && q.action === 'idle' && n > 0 && SIDE.has(s[n - 1].action) && isFinite(q.end) && q.end - q.start < 0.9 && SIDE.has(s[n + 1]?.action) };
     c.go = len > 0.02; if (q.clip && (q.action === 'blow' || q.action === 'wand')) { Object.assign(c, wandClip(scene, q.clip)); c.dip = q.clip.dip; }
-    if (q.action === 'guide') c.begun = q.clip?.held; if (q.action === 'clear') c.stuck = q.clip?.stuck;
+    if (q.action === 'guide' || q.action === 'pickup') c.begun = q.clip?.held; if (q.action === 'tap') c.low = q.clip?.low; if (q.action === 'clear') c.stuck = q.clip?.stuck; if (q.action === 'point') { c.begun = q.clip?.up; c.low = q.clip?.low; }
     if (q.action === 'stop' && design.key === 'chikku') { const b = ballAt(scene, t), p = bodyAt(a, scene, q.start + 0.36); c.toward = !b || Math.sin(p.heading) * (b.x - p.x) > 0; }
     let act_ = q.action;
+    if (act_ === 'tap' && CUBS.has(design.key)) { const m = shinyOf(scene), p = q.from; if (m && Math.hypot(m.x - p.x, m.z - p.z) < 1.9) { act_ = 'point'; c.low = true; } } // the paw goes down to the shiny metal
     if (act_ === 'play') { const mate = scene.actors.find(o => o.id === q.clip?.face); if (mate) { const p = bodyAt(mate, scene, t), wide = Math.abs(p.x - x); c.gap = (wide > 0.5 ? wide : Math.hypot(p.x - x, p.z - z)) / design.scale; } }
     if ((act_ === 'walk' || act_ === 'run' || act_ === 'trot' || act_ === 'bounce' || act_ === 'slide' || act_ === 'chase' || act_ === 'hop' || act_ === 'belly' || act_ === 'tiptoe') && len < 0.02) { c.dist = (u * (ACTIONS as any)[act_].speed * (PACE[design.key]?.[act_] ?? 1)) / design.scale; } // marching on the spot
     if (act_ === 'climb') { if (climb && n === i) { c.dist = climb.dist / design.scale; c.part = climb.part; } else act_ = 'idle'; }
@@ -95,27 +101,30 @@ export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: numbe
   const busy = drawn && act0 === 'idle' && !named ? others.map(o => ({ o, c: o.clips.find(c => t >= c.start + 0.2 && t < c.start + c.duration && c.action !== 'sleep' && c.action !== 'sit') })).filter(q => q.c).sort((p, q) => q.c!.start - p.c!.start)[0]?.o : undefined; // whoever waits watches the friend who is doing something
   if (named) target = lookAt(named); else if (g.clip?.face === 'mango' && scene.set === 'mango') { const m = mangoAt(scene, t); target = { x: m.x, y: m.y, z: m.z + 0.4 }; }
   else if (g.clip?.face === 'boat') { const q = boatAt(scene, t); if (q) target = { x: q.x, y: q.y + 0.25, z: q.z }; }
-  else if (g.clip?.face === 'butterfly') { const q = butterflyAt(scene, t); if (q) target = { x: q.x, y: q.y, z: q.z + 0.4 }; }
+  else if (LOOKS.includes(g.clip?.face ?? '')) { const q = lifeSpot(scene, g.clip?.face, t); if (q) target = { x: q.x, y: q.y, z: q.z + 0.4 }; }
+  else if (PONDS.includes(g.clip?.face ?? '')) { const q = pondSpot(scene, g.clip!.face!, t); if (q) target = { x: q.x, y: q.y, z: q.z + 0.4 }; }
+  else if (g.clip?.face === 'shadow') target = shadowSpot(set, x, z, design.scale); // its own, on the grass
   else if (g.clip?.face === 'sky') target = { x: x + 0.9 * Math.sign(Math.sin(heading) || 1), y: y + 3.2, z: z + 1.6 };
   else if (g.clip?.face === 'ball' || g.clip?.face === 'bubble') { const q = g.clip.face === 'ball' ? ballAt(scene, t) : bubbleAt(scene, t) ?? bubbleAt(scene, t - 0.7); if (q) target = { x: q.x, y: q.y, z: q.z + 0.4 }; }
   else if (busy) { target = lookAt(busy); if (target) target = { ...target, z: Math.max(target.z, z + 0.4 * Math.abs(target.x - x)) }; } // a friend further back is watched from the side, so the face stays in the picture
   else if (PERFORM.has(act0) || act0 === 'idle' || act0 === 'sit' || act0 === 'talk' || act0 === 'pep' || act0 === 'stand' || act0 === 'splash') target = { x: x * 0.5, y: 1.1 + y, z: z + 7 };
   if (target && act0 !== 'look') {
-    const blend = smooth((t - g.start) / 0.4), hy = y + design.headMid * design.scale, d = Math.hypot(target.x - x, target.z - z);
+    const blend = g.clip?.face === 'shadow' && g.start < 0.05 ? 1 : smooth((t - g.start) / 0.4), hy = y + design.headMid * design.scale, d = Math.hypot(target.x - x, target.z - z);
     let yaw = turn(0, Math.atan2(target.x - x, target.z - z) - heading, 1);
     const behind = smooth((Math.PI - Math.abs(yaw)) / 0.8);
     yaw = clamp(yaw, -1.15, 1.15) * behind * blend;
     const open = Math.abs(heading) < 1.3 ? clamp(heading + yaw, -1.2, 1.2) - heading : yaw; // the eyes may look back, the face stays visible
     pose.headY += open * 0.8; pose.lookX += clamp(yaw * 0.28, -0.35, 0.35);
-    const pitch = clamp(-Math.atan2(target.y - hy, Math.max(d, 0.4)), g.clip?.face === 'sky' ? -0.95 : ['mango', 'bubble', 'butterfly'].includes(g.clip?.face ?? '') ? -0.7 : -0.45, 0.45) * blend;
-    pose.headP += pitch * (g.clip?.face === 'sky' && design.key === 'mittu' ? 1.0 : 0.7); pose.lookY += g.clip?.face === 'sky' ? 0.6 * blend : clamp(-pitch * 0.4, -0.25, 0.25);
+    const pitch = clamp(-Math.atan2(target.y - hy, Math.max(d, 0.4)), g.clip?.face === 'sky' ? -0.95 : ['mango', 'bubble', ...LOOKS].includes(g.clip?.face ?? '') ? -0.7 : -0.45, g.clip?.face === 'shadow' || SHINES.includes(g.clip?.face ?? '') ? 0.8 : 0.45) * blend;
+    pose.headP += pitch * (g.clip?.face === 'shadow' || (g.clip?.face === 'sky' && design.key === 'mittu') ? 1.0 : 0.7); pose.lookY += g.clip?.face === 'sky' ? 0.6 * blend : g.clip?.face === 'shadow' ? -0.9 * blend : SHINES.includes(g.clip?.face ?? '') ? -0.7 * blend : clamp(-pitch * 0.4, -0.25, 0.25);
+    if ((g.clip?.face === 'shadow' || SHINES.includes(g.clip?.face ?? '')) && CUBS.has(design.key)) { pose.dip += 0.42 * blend; pose.lid += 0.3 * blend; } // the kitten and the puppy lower the whole head to it
   }
   const l = loud?.(a.char, absolute);
-  if (l != null && act0 !== 'sleep') { pose.mouth = act0 === 'sing' || act0 === 'talk' || act0 === 'pep' ? l : Math.max(l, pose.mouth * 0.3); }
-  else if (others.some(o => (loud?.(o.char, absolute) ?? 0) > 0.03)) pose.mouth *= 0.2; // somebody else is heard: only the speaker's mouth moves
-  if ((CUBS.has(design.key) || MUMS.has(design.key) || design.key === 'kunju' || design.key === 'chikku') && act0 !== 'sleep') { // the mouth takes the shapes of the sounds
+  if (l != null && act0 !== 'sleep') { pose.mouth = act0 === 'sing' || act0 === 'talk' || act0 === 'pep' || act0 === 'point' ? l : Math.max(l, pose.mouth * 0.3); }
+  else if (act0 === 'point' && !speech) pose.mouth = 0; else if (loud && others.some(o => [-0.15, 0, 0.15].some(d => loud(o.char, absolute + d) != null))) pose.mouth *= 0.08; // while somebody else has the word, also between two syllables, only the speaker's mouth moves
+  if ((CUBS.has(design.key) || MUMS.has(design.key) || design.key === 'kunju' || design.key === 'kakkachan' || design.key === 'chikku') && act0 !== 'sleep') { // the mouth takes the shapes of the sounds
     const says = SPEAKS.has(act0) && act0 !== 'shy' && t - g.start < (isFinite(g.end) ? g.end - g.start : 1e6), here = speech ?? (says || (l ?? 0) > 0.04 ? { text: '', u: t - g.start, dur: isFinite(g.end) ? g.end - g.start : 1e6 } : undefined);
-    if (here && (l == null ? speech || says : true) && !(act0 === 'blow' && (l ?? 0) < 0.04 && !speech)) { let m = mouthOf(here.text, here.u, here.dur, act0 === 'sing' ? 1.7 : 1, l != null); if (l != null) m = voiced(m, l); if ((act0 === 'cheer' || act0 === 'wave') && (l ?? 0) > 0.04) m = { ...m, open: Math.max(m.open, clamp(0.35 + 1.2 * l!, 0, 0.95)) }; const small = act0 === 'whisper' ? 0.6 : act0 === 'shy' ? 0.7 : 1; pose.mouth = m.open * small; pose.mRound = m.round; pose.mWide = m.wide; pose.mTeeth = m.teeth; pose.mTongue = m.tongue; }
+    if (here && (l == null ? speech || (says && !(loud && others.some(o => loud(o.char, absolute) != null))) : true) && !(act0 === 'blow' && (l ?? 0) < 0.04 && !speech)) { let m = mouthOf(here.text, here.u, here.dur, act0 === 'sing' ? 1.7 : 1, l != null); if (l != null) m = voiced(m, l); if ((act0 === 'cheer' || act0 === 'wave') && (l ?? 0) > 0.04) m = { ...m, open: Math.max(m.open, clamp(0.35 + 1.2 * l!, 0, 0.95)) }; const small = act0 === 'whisper' ? 0.6 : act0 === 'shy' ? 0.7 : 1; pose.mouth = m.open * small; pose.mRound = m.round; pose.mWide = m.wide; pose.mTeeth = m.teeth; pose.mTongue = m.tongue; }
   }
   if (act0 === 'spin' && (design.key === 'mittu' || MUMS.has(design.key))) Object.assign(pose, (design.key === 'malu' ? spunMalu : spun)(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'kunju') Object.assign(pose, spunChick(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'chikku') Object.assign(pose, spunChikku(t - g.start, g.end - g.start)); else pose.spin = pose.turns = pose.curl = pose.rise = 0; // never blended, or the turns would run backwards
   if (act0 === 'wand' || act0 === 'blow') { const q = wandClip(scene, g.clip!), w = wandAt(g.clip!, t - g.clip!.start, g.clip!.duration, q.begun, q.open); pose.wand = w.hold; pose.wandA = clamp(w.up, 0, 1); } else pose.wand = 0; // the wand is in the paw or in the bottle, never half
@@ -127,7 +136,7 @@ export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: numbe
 // ---------------------------------------------------------------------- cameras
 export const FOV = 30;
 export const shotAt = (scene: Scene, t: number) => { let r: Shot | undefined; for (const s of [...scene.shots].sort((a, b) => a.start - b.start)) if (s.start <= t + 1e-6 || !r) r = s; return r; };
-const WIDE: Record<SetKey, { look: [number, number, number]; r: number }> = { meadow: { look: [0, 1.15, 0], r: 3.1 }, treehouse: { look: [0, 1.45, 0], r: 2.9 }, room: { look: [0, 1.05, 0], r: 2.05 }, garden: { look: [0, 1.3, 0], r: 2.7 }, mango: { look: [-0.28, 3.09, 0], r: 4.72 }, river: { look: [-0.9, 1.34, 0], r: 5.9 }, path: { look: [0, 1.55, 0], r: 4.4 }, oldtree: { look: [0.4, 2.3, 0], r: 4.4 } };
+const WIDE: Record<SetKey, { look: [number, number, number]; r: number }> = { meadow: { look: [0, 1.15, 0], r: 3.1 }, treehouse: { look: [0, 1.45, 0], r: 2.9 }, room: { look: [0, 1.05, 0], r: 2.05 }, garden: { look: [0, 1.3, 0], r: 2.7 }, mango: { look: [-0.28, 3.09, 0], r: 4.72 }, river: { look: [-0.9, 1.34, 0], r: 5.9 }, path: { look: [0, 1.55, 0], r: 4.4 }, shore: { look: [0, 2.6, 0], r: 4.3 }, underwater: { look: [0, 2.2, 0], r: 3.4 }, oldtree: { look: [0.4, 2.3, 0], r: 4.4 } };
 
 /** Turns the camera just enough that no friend stands in front of the one being filmed. The same for the whole shot, so it never swings. */
 function clearAngle(scene: Scene, me: Actor, az: number, D: number, times: number[], circling: boolean) {
@@ -153,7 +162,7 @@ function tallTrack(scene: Scene, shot: Shot, cast: Actor[], t0: number, t1: numb
     }
     if (!one) for (const a of [...who]) { const mate = cast.find(o => o.id === on(a)?.face); if (mate && !who.includes(mate) && near(mate, q)) who.push(mate); } // and the friend they turn to
     let l = 1e9, h = -1e9;
-    for (const a of who) { const p = bodyAt(a, scene, q), head = headAt(a, scene, q), s = head.s, w = (a.char === 'kunju' ? 0.92 : a.char === 'chikku' ? 1.08 : 0.62) * s, x = clamp(p.x, -3.9, 3.9), hx = clamp(head.x, -4.3, 4.3); const tail = CUBS.has(DESIGNS[a.char].key) || MUMS.has(a.char) ? 0.95 * s : w, right = head.x >= p.x; l = Math.min(l, x - (right ? tail : w), hx - 0.46 * s); h = Math.max(h, x + (right ? w : tail), hx + 0.46 * s); top = Math.max(top, head.y + (a.char === 'july' ? 0.7 : 0.55) * s); z += p.z; count++; }
+    for (const a of who) { const p = bodyAt(a, scene, q), head = headAt(a, scene, q), s = head.s, w = (a.char === 'kunju' || a.char === 'kakkachan' ? 0.92 : a.char === 'chikku' ? 1.08 : 0.62) * s, x = clamp(p.x, -3.9, 3.9), hx = clamp(head.x, -4.3, 4.3); const tail = CUBS.has(DESIGNS[a.char].key) || MUMS.has(a.char) ? 0.95 * s : w, right = head.x >= p.x; l = Math.min(l, x - (right ? tail : w), hx - 0.46 * s); h = Math.max(h, x + (right ? w : tail), hx + 0.46 * s); top = Math.max(top, head.y + (a.char === 'july' ? 0.7 : 0.55) * s); z += p.z; count++; }
     lo.push(l); hi.push(h);
   }
   // when the next one to act stands somewhere else, the picture cuts to them, as between two shots
@@ -199,7 +208,7 @@ export function evaluateCamera(scene: Scene, t: number, aspect: number): CameraS
     for (const a of cast) for (const q of times) {
       const p = bodyAt(a, scene, q), head = headAt(a, scene, q, from), s = head.s, tight = framing === 'close' || framing === 'medium';
       const c = tight ? head : p, x = clamp(c.x, bounds.x[0] + edge, bounds.x[1] - edge);
-      const [b, w] = framing === 'close' ? [head.y - 0.52 * s, a.char === 'july' ? 0.5 : 0.36] : framing === 'medium' ? [head.y - 0.68 * s, 0.42] : [p.y, a.char === 'kunju' ? 0.92 : a.char === 'chikku' ? 1.08 : MUMS.has(a.char) ? 0.8 : 0.62]; // Kunju's open wings reach far for its size, and Chikku has its tail
+      const [b, w] = framing === 'close' ? [head.y - 0.52 * s, a.char === 'july' ? 0.5 : 0.36] : framing === 'medium' ? [head.y - 0.68 * s, 0.42] : [p.y, a.char === 'kunju' || a.char === 'kakkachan' ? 0.92 : a.char === 'chikku' ? 1.08 : MUMS.has(a.char) ? 0.8 : 0.62]; // Kunju's open wings reach far for its size, and Chikku has its tail
       [x - w * s, b, c.z - w * s].forEach((v, n) => { lo[n] = Math.min(lo[n], v); }); [x + w * s, a.char === 'chikku' && !tight ? Math.max(head.y + 0.5 * s, p.y + 1.45 * s) : head.y + (a.char === 'kunju' ? 0.6 : a.char === 'july' ? 0.68 : 0.5) * s, c.z + w * s].forEach((v, n) => { hi[n] = Math.max(hi[n], v); });
       if (!tight) { const e = 0.42 * s, hx = clamp(head.x, bounds.x[0] + edge - 0.6, bounds.x[1] - edge + 0.6); lo[0] = Math.min(lo[0], hx - e); hi[0] = Math.max(hi[0], hx + e); lo[2] = Math.min(lo[2], head.z - e); hi[2] = Math.max(hi[2], head.z + e); } // the head reaches past the body
     }

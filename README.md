@@ -6,6 +6,8 @@ Make short cartoons with Minnu the kitten, Mittu the puppy, Kunju the chick, Chi
 
 Needs Node 22.12 or newer, and ffmpeg on the PATH.
 
+On Windows, double-click `start.bat`: it installs what is missing the first time, starts the app and opens the browser. Close its window to stop the app. Or by hand:
+
 ```
 npm install      # first time only
 npm start        # then open http://localhost:5180
@@ -60,10 +62,44 @@ Two more places of the 2D screen, the **Garden path** and the **Old tree**, made
 
 - **Water channel**: dry, a little water, or full; the water can also come running from the right. **Leaves in the channel** hold it back until they are cleared away.
 - **Clear a leaf away** (Minnu, Mittu, Kunju, Chikku) takes one leaf or twig off the heap and throws it on a pile. Tick that it is stuck, and the friend pulls in vain.
-- **Flower bed**: fresh, thirsty, or waking up one flower after the other. **Water drops** lie on the ground. **Minnaminni the butterfly** dances round her place, and a voice can be hers.
+- **Flower bed**: fresh, thirsty, or waking up one flower after the other. **Water drops** lie on the ground.
 - Weather for the scene: *grey* (the colours are a little faded), *the sky clears*, *a rainbow stays*, and *a rainbow appears in the blue sky*.
 - A scene can be **a memory**, with a soft white edge, and can show **large letters**, for example the name of the show at the end.
 - The story *മഴവില്ല് എവിടെപ്പോയി?* uses all of them. It is wide (1920 x 1080) and has eight parts, because one project of 15 minutes would be hard to edit. Its scripts are in `data/episodes/mazhavillu`.
+
+### Sun, light and long shadows
+
+- **Point** can also go *down at the ground*, and there is a **Puzzled** face, both in the details of a movement.
+
+- **Long shadows**: in the details of a scene, tick *The sun is behind them: long shadows*. A sun stands in the sky and every friend gets a shadow on the grass that does what they do: it walks, stops and jumps with them. In the mango garden, on the path and at the old tree.
+- **Down at the own shadow** is a new choice under *Looks*: a friend looks down at their shadow.
+- **Sunbeams** (under Things) show how a shadow is made: the light comes down from the sun, the friend standing there stops it, and behind them the ground stays dark.
+- **Chikku can point** now too, to the side or up to the sky.
+
+### Kakkachan the crow and his mirror
+
+- **Kakkachan** is drawn after the sheets in `ref-img/kakkachan`. He walks, hops, pecks, talks and **flies** from one place to another: choose where he lands.
+- The **low branch** (under *Things to play with*) is a place for him to sit. The **shiny metal** shows whoever stands in front of it, and can throw a spot of light on the ground.
+- Episode 09 (*കാക്കച്ചന്റെ കണ്ണാടി*) uses them; its scripts are in `data/episodes/kannadi`.
+
+### Grandpa Fish and the pond
+
+Two more places of the 2D screen, made from `ref-img/backgrounds/river.png` and `underwater.png`: the **Sandy river bank**, where the friends stand and the water behind them moves, and **Under the water**.
+
+- **Grandpa Fish** is drawn after the sheets in `ref-img/meenammavan`. He swims under the water, or puts his head out of it at the bank. He can greet, talk, wait, laugh, nod, look, nudge, circle, be surprised, be shy and sleep, and a voice can be his.
+- The **golden pebble** shines through the water. **Pick up the pebble** (Minnu) takes it in her paw; afterwards it lies in front of her.
+- **Stirred-up water** makes rings and mud, and gets clear again by itself. Under the water it hides everything for a while.
+- Episode 10 (*മുത്തശ്ശൻ മീനിന്റെ സമ്മാനം*) uses all of them; its scripts are in `data/episodes/meen`.
+
+### From caterpillar to butterfly
+
+Also under *Things to play with*, in every place of the 2D screen. Add the **leafy plant** first; the others find their place on it.
+
+- The **caterpillar** sits on the big leaf and can creep along. In the details of the plant, *the caterpillar eats it in this scene*.
+- The **chrysalis** hangs from the twig: shut, opening in this scene, or empty. Add the **new butterfly** to the same scene and it comes out; its wings can be small and soft, open slowly, or be open. With no chrysalis it flies.
+- **Paru the butterfly** flies round her place, and a voice can be hers: choose her under *Who says it*. She and the caterpillar are drawn after the sheets in `ref-img/paru` and `ref-img/catepiller`.
+- **From egg to butterfly** shows the four stages over the whole picture. The weather *the days go by* lets evening, night and morning pass.
+- Episode 07 (*പുഴുവിൽ നിന്ന് പൂമ്പാറ്റയിലേക്ക്*) uses all of them; its scripts are in `data/episodes/puzhu`. The butterfly of the rainbow film has no button any more, but that film still works.
 
 ### Ball, bubbles and rain
 

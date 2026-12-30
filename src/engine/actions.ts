@@ -2,6 +2,7 @@
 import { nearest } from '../../shared/catalog.mjs';
 import { chickAct } from './chick';
 import { chikkuAct } from './chikku';
+import { crowAct } from './crow';
 import { mumAct } from './mum';
 import { pupAct } from './puppy';
 import { FEET, mix as mix2, pose, type Foot, type Pose } from './pose';
@@ -12,7 +13,7 @@ import { clamp, lerp, smooth, type ActionKey, type Mood } from './types';
 export type Posture = 'stand' | 'sit' | 'lie';
 /** flat: a drawn cat. upright: a drawn animal on two legs, which moves like a biped. */
 export type Plan = 'quad' | 'biped' | 'flat' | 'upright';
-export interface Ctx { u: number; dur: number; t: number; dist: number; seed: number; posture: Posture; plan: Plan; side?: boolean; gap?: number; small?: boolean; pup?: boolean; chick?: boolean; squirrel?: boolean; mum?: 'malu' | 'july'; left?: boolean; go?: boolean; begun?: boolean; stuck?: boolean; open?: boolean; dip?: number; toward?: boolean; part?: 'run' | 'up' | 'top' | 'along' }
+export interface Ctx { u: number; dur: number; t: number; dist: number; seed: number; posture: Posture; plan: Plan; side?: boolean; gap?: number; small?: boolean; pup?: boolean; chick?: boolean; squirrel?: boolean; crow?: boolean; mum?: 'malu' | 'july'; left?: boolean; go?: boolean; begun?: boolean; low?: boolean; stuck?: boolean; open?: boolean; dip?: number; toward?: boolean; part?: 'run' | 'up' | 'top' | 'along' }
 const seedOf = (c: Ctx) => Math.abs(c.seed * 7.31);
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor } = Math;
 const BEAT = 2; // beats per second for dancing and singing
@@ -170,17 +171,18 @@ export const shakes = (u: number, dur: number) => { const one = (at: number) => 
 export function act(a: ActionKey, c: Ctx): Pose {
   const { u, t, dur, plan } = c, q = plan === 'quad' || plan === 'flat', drawn = plan === 'flat' || plan === 'upright', flat = plan === 'flat', b = posture(c), beat = t * BEAT * Math.PI, inOut = smooth(u / 0.3) * smooth((dur - u) / 0.3);
   if (a === 'hide' || a === 'rustle') { // makes itself small and keeps still, with quick looks to the sides; or shakes what it hides in, twice
-    const o: Ctx = { ...c, posture: 'sit' }, own = c.chick ? chickAct('sit', o) : c.squirrel ? chikkuAct('sit', o) : c.mum ? mumAct('sit', o) : c.pup ? pupAct('sit', o) : posture(o), k = smooth(u / 0.3), g = sin(t * 1.9 + c.seed), look = smooth(abs(g) * 2.5 - 1) * Math.sign(g), w = a === 'rustle' ? shakes(u, dur) * sin(u * 26) : 0, v = (u - 1.2) % 4, tw = c.squirrel && v > 0 && v < 0.55 ? sin((v / 0.55) * TAU) * sin((v / 0.55) * Math.PI) : 0; // now and then Chikku's tail gives him away
+    const o: Ctx = { ...c, posture: 'sit' }, own = c.crow ? crowAct('sit', o) : c.chick ? chickAct('sit', o) : c.squirrel ? chikkuAct('sit', o) : c.mum ? mumAct('sit', o) : c.pup ? pupAct('sit', o) : posture(o), k = smooth(u / 0.3), g = sin(t * 1.9 + c.seed), look = smooth(abs(g) * 2.5 - 1) * Math.sign(g), w = a === 'rustle' ? shakes(u, dur) * sin(u * 26) : 0, v = (u - 1.2) % 4, tw = c.squirrel && v > 0 && v < 0.55 ? sin((v / 0.55) * TAU) * sin((v / 0.55) * Math.PI) : 0; // now and then Chikku's tail gives him away
     return add(own, { hy: (c.chick ? -0.01 : -0.05) * k, squash: -0.05 * k, headP: 0.07 * k, headY: (0.16 * look + 0.1 * w), lookX: 0.3 * look * k, earP: 0.35 * k, hx: 0.035 * w, headR: 0.08 * w, smile: 0.35 * k, brow: 0.3 * k, ...(c.squirrel ? { tailF: 0.9 * tw, tailB: 0.35 * Math.abs(tw) } : {}) });
   }
   if (a === 'catch') { // reaches and jumps for a bubble: the same as with the butterfly, or up on the hind legs
-    if (c.chick || c.squirrel || c.mum) return { ...(c.chick ? chickAct('bat', c) : c.squirrel ? chikkuAct('bat', c) : mumAct('bat', c)), toy: 0 };
+    if (c.chick || c.crow || c.squirrel || c.mum) return { ...(c.crow ? crowAct('bat', c) : c.chick ? chickAct('bat', c) : c.squirrel ? chikkuAct('bat', c) : mumAct('bat', c)), toy: 0 };
     const v = c.pup ? pupAct('cheer', c) : act('play', { ...c, gap: 2.4 }); const rear = c.pup ? 0 : clamp(-v.hp / 0.6, 0, 1) * inOut; return add(v, { fly: 0.34 * rear, fry: 0.3 * rear, flz: -0.06 * rear, frz: -0.04 * rear, headP: -0.1 * inOut, lookY: 0.25 * inOut });
   }
+  if (c.crow) return crowAct(a, c);
   if (c.chick) return chickAct(a, c);
   if (c.squirrel) return chikkuAct(a, c);
   if (a === 'share') a = 'talk'; // the mango is cut while it is being said
-  if (a === 'point' && c.small) { const k = smooth(c.u / 0.35) * smooth((c.dur - c.u) / 0.35), w = sin(c.u * 5) * k; return add(posture({ ...c, posture: 'stand' }), { flz: (0.6 + 0.02 * w) * k, fly: (0.72 + 0.03 * w) * k, palmL: 0.55 * k, hp: -0.07 * k, headP: -0.04 * k, frz: 0.04 * k, tailS: 0.4 * k, smile: 0.4 * k, mouth: chatter(c.t, c.seed) * k }); }
+  if (a === 'point' && c.small) { const k = smooth(c.u / 0.35) * smooth((c.dur - c.u) / 0.35), w = sin(c.u * 5) * k; return add(posture({ ...c, posture: 'stand' }), { flz: ((c.begun ? 0.46 : c.low ? 0.5 : 0.6) + (c.low ? 0.03 : 0.02) * w) * k, fly: ((c.begun ? 1.02 : c.low ? 0.2 : 0.72) + (c.low ? -0.03 : 0.03) * w) * k, palmL: (c.low ? 0.1 : 0.55) * k, hp: (c.begun ? -0.12 : c.low ? 0.05 : -0.07) * k, headP: (c.begun ? -0.16 : c.low ? 0.16 : -0.04) * k, dip: (c.low ? 0.3 : 0) * k, frz: 0.04 * k, tailS: 0.4 * k, smile: 0.4 * k, mouth: chatter(c.t, c.seed) * k }); }
   if (a === 'count' && c.small) { // sits with both paws over the eyes, nodding with the numbers; at the end one paw slips down and an eye peeps out
     const k = inOut, peep = smooth((u - dur + 1.15) / 0.25) * (1 - smooth((u - dur + 0.3) / 0.2)), nod = sin(u * 5.6) * (1 - peep), base = posture({ ...c, posture: 'sit' });
     return add(base, { cover: k, flz: (c.pup ? 0.12 : 0.185) * k, fly: (0.83 - 0.17 * peep) * k, frz: 0.03 * k, fry: (0.83 - 0.17 * peep) * k, headP: (0.1 + 0.035 * nod) * k, headR: (0.05 * sin(u * 2.8) - 0.09 * peep) * k, lid: (1 - 1.1 * peep) * k, squint: 0.3 * k * (1 - peep), lookX: 0.25 * peep, smile: 0.35 * k, tailF: 0.5 * sin(u * 5.6) * k, hp: 0.02 * k });
@@ -190,7 +192,7 @@ export function act(a: ActionKey, c: Ctx): Pose {
   }
   if (a === 'tap' && c.small) { // one paw forward, two soft touches
     const k = inOut, pat = max(0, sin((u - 0.35) * TAU * 1.5)) * smooth((u - 0.35) / 0.1) * (1 - smooth((u - dur + 0.45) / 0.15));
-    return add(posture({ ...c, posture: 'stand' }), { frz: (0.5 + 0.05 * pat) * k, fry: (0.6 - 0.16 * pat) * k, hz: 0.05 * k, hp: 0.02 * k, dip: 0.1 * k, lookY: -0.1 * k, headR: 0.05 * k, smile: 0.5 * k, mouth: 0.25 * k, tailS: 0.4 * k });
+    return add(posture({ ...c, posture: 'stand' }), { frz: (0.5 + 0.05 * pat) * k, fry: ((c.low ? 0.42 : 0.6) - 0.16 * pat) * k, hz: 0.05 * k, hp: 0.02 * k, dip: 0.1 * k, lookY: -0.1 * k, headR: 0.05 * k, smile: 0.5 * k, mouth: 0.25 * k, tailS: 0.4 * k });
   }
   if ((a === 'wand' || a === 'blow') && c.small) { // the far paw takes the wand out of the bottle, dips it, holds it in front of the mouth and she blows
     const w = wandAt({ action: a, dip: c.dip }, u, dur, Boolean(c.begun), Boolean(c.open)), arm = (c.begun ? 1 : smooth(u / 0.35)) * (c.open ? 1 : smooth((dur - u) / 0.3)), k = clamp(w.up, 0, 1), low = 1 - k, stir = sin(u * 9) * low * w.hold, puff = w.blow * (0.8 + 0.2 * sin(u * 11));
@@ -198,6 +200,10 @@ export function act(a: ActionKey, c: Ctx): Pose {
   }
   if (a === 'kick' && c.small) { // one front paw swings back and pushes the ball
     const back = smooth(u / 0.3) * (1 - smooth((u - 0.34) / 0.18)), push = smooth((u - 0.38) / 0.17) * (1 - smooth((u - 0.8) / 0.4)); return add(posture({ ...c, posture: 'stand' }), { frz: -0.12 * back + 0.44 * push, fry: 0.12 * back + 0.13 * push, hz: -0.05 * back + 0.07 * push, hp: -0.03 * back + 0.05 * push, dip: 0.08 * (back + push), headP: 0.05 * (back + push), lookY: -0.25 * inOut, tailS: 0.5 * inOut, flop: c.pup ? 0.2 * push : 0, smile: 0.6 * inOut, mouth: 0.45 * push });
+  }
+  if (a === 'pickup' && c.small) { // the far paw goes down to the pebble, takes it, and lifts it up in front of her chest
+    const get = c.begun ? 1 : smooth(u / 0.6), up = c.begun ? 1 : smooth((u - 0.95) / 0.75), low = get * (1 - up), sway = sin(u * 2.1) * up;
+    return add(posture({ ...c, posture: 'stand' }), { flz: lerp(0.5, 0.44, up) * get, fly: (lerp(0.03, 0.36, up) + 0.16 * sin(Math.PI * get) * (1 - up) + 0.012 * sway) * get, palmL: 0, frz: 0.03 * get, gem: c.begun || u > 0.85 ? 1 + 0.1 * u : 0, dip: 0.3 * low, hp: 0.04 * low, headP: 0.2 * low + 0.05 * up, lookY: -0.5 * low - 0.25 * up, tailS: 0.4 * get, tailF: 0.2 * sin(u * 3), smile: 0.3 + 0.4 * up });
   }
   if (a === 'clear' && c.small) { // one front paw takes a leaf out of the channel, lifts it and throws it aside; or the leaf sticks, and she leans back and pulls
     if (c.stuck) { const k = smooth(u / 0.45) * smooth((dur - u) / 0.35), tug = max(0, sin((u - 0.55) * TAU * 1.15)) * smooth((u - 0.5) / 0.15) * smooth((dur - u) / 0.3); return add(posture({ ...c, posture: 'stand' }), { frz: (0.5 - 0.14 * tug) * k, fry: (0.12 + 0.1 * tug) * k, hz: 0.05 * k - 0.16 * tug, hp: 0.05 * k - 0.1 * tug, dip: 0.3 * k - 0.1 * tug, headP: 0.08 * k - 0.12 * tug, headR: 0.09 * tug, lookY: -0.35 * k, lid: 0.85 * tug, squint: tug, brow: -0.6 * k, tailS: 0.6 * k, tailF: 0.7 * sin(u * 11) * k, earL: 0.2 * tug, earR: 0.2 * tug, flop: c.pup ? 0.35 * tug : 0, mouth: 0.3 * k, mWide: 0.8 * tug, mTeeth: tug, blush: 0.5 * tug }); }
@@ -375,7 +381,7 @@ export function act(a: ActionKey, c: Ctx): Pose {
 
 const MOOD: Record<Mood, Partial<Pose>> = {
   happy: { smile: 0.4, lid: 0.03 }, calm: { smile: -0.2 }, cheeky: { smile: 0.45, brow: -0.35, lid: 0.24, squint: 0.35, headR: 0.09 },
-  sad: { smile: -1.35, lid: 0.14, brow: 0.9, earP: 0.6, headP: 0.12, tailP: -0.3 }, surprised: { lid: -0.25, smile: -0.35, earP: -0.2 }, sleepy: { brow: 0.3, lid: 0.5, smile: -0.2, headP: 0.1, earP: 0.25 },
+  sad: { smile: -1.35, lid: 0.14, brow: 0.9, earP: 0.6, headP: 0.12, tailP: -0.3 }, surprised: { lid: -0.25, smile: -0.35, earP: -0.2 }, puzzled: { smile: -0.75, brow: 0.6, lid: -0.12, headR: 0.13 }, sleepy: { brow: 0.3, lid: 0.5, smile: -0.2, headP: 0.1, earP: 0.25 },
 };
 export function finish(p: Pose, mood: Mood | undefined, t: number, seed: number): Pose {
   const r = mood ? add(p, MOOD[mood]) : { ...p } as Pose;

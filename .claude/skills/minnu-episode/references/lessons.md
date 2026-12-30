@@ -59,6 +59,45 @@ Tests that mislead:
 - pictures made with `snap` have no sound, so mouths stay shut; judge mouths in the saved video
 - a comparison with an older video differs in rain lines and mouths only: look before calling it broken
 
+## Found in Episode 07 (December 2026)
+
+- The storyboard asked for 16:9, the user wanted it upright. Say in the first message which shape is being made.
+- When the user puts drawings of a character into `ref-img/`, they decide the look: compare from the front and while turning, side by side.
+- A thing that comes out of another one (a butterfly out of its case) must be cut off at the outline of that thing until it is really out; feelers and wing tips stuck out before.
+- A plan made for a wide picture does not fit an upright one: friends need new places (about 1.9 apart), tall things must be taller, and flying things must keep to the middle.
+- With too little free memory for two pages (under about 2 GB), save a long upright story as two shares one after the other: `saveShare('<id>', 0, 51)`, then `saveShare('<id>', 51, 105)`, then `node parts.mjs <id> <share1> <share2>`. Cut at a cut. The first share can be checked while the second is saved, and a fault costs only one share.
+- A neighbour's nose, ear or tail in a close-up was the commonest fault: whoever arrives must be there and still before the close-up begins, and give each close-up its own check at its first and last picture.
+- Whoever speaks to somebody at the side needs `face:'left'` or `'right'` in `line()`; with `camera` Kunju's head turns away while speaking. `stay:1` keeps the others from flipping round when somebody else begins to speak.
+- The clip of a drawing must follow what covers it, or wings look torn. Rather let the part grow (`tuck`) than cut it.
+- What the story promises (landing on a flower) must happen while it is in the picture, not behind another shot.
+- A flat drawing that touches the ground needs `near` (0.55) in `Life.at`, or the lawn cuts its foot and shadow off in a straight line.
+- Friends outside the picture are no longer drawn, which makes close-ups quicker to save.
+
+## Found in Episode 08 (December 2026)
+
+- A close-up on one friend while the others stand near always caught a strip of a neighbour or a neighbour's shadow. Give the close-up a scene of its own (a new border in `LEN`) with only that friend in it; the places stay the same, so nobody jumps.
+- With long shadows the whole shadow must be in the picture too: tail tips, ears and raised arms reach further than the friend. When somebody stands up on two legs, the shadow gets twice as long; look at the last cheering shot friend by friend.
+- "Points down" and "looks down" from the storyboard must be seen without the text: `point` with `low:true`, `idle` with `face:'shadow'`. A lifted paw at the side looks like a wave.
+- Laughter begins only after the last word of the line, not after the time the storyboard gives.
+- The first check by the independent agent failed the video on things I had looked past, and it missed one that I found later. Do both: look yourself, and have it checked.
+
+## Found in Episode 09 (December 2026)
+
+- A wide shot in the place `path` ends at about 6.3 across; beyond that the picture has no more to show.
+- Nobody stands under a branch until the bird has left it, and nobody turns round there: the head passes over the bird's feet. The bird starts first.
+- A paw that polishes and a foot that lands must really touch. Look at 10 pictures a second.
+- A speaking friend must show the mouth: turned a quarter away the beak hides it.
+- Shadows and other sheets lying on the ground must not write depth, or they cut whatever stands behind them.
+- An elder's voice needs a check for tone as well as age: warm, not gruff.
+
+## Found in Episode 10 (December 2026)
+
+- Somebody in the water behind the friends is covered by them quickly. Turn the fish to the camera when it stands between two friends; then it is narrow. Give it more distance when it swims in a circle.
+- Moving water tears the outline of a boat or leaf that touches it (small black dashes). `waters(..., trim)` keeps the movement a few points away from outlines.
+- A thing put down must not lie on the ground while the paw still shows it: let the action end 0.15 s before the cut.
+- A shot under the water is a good way to show what lies in the water; from the bank it is small.
+- The speaker's close-up begins with the first word, not a second later.
+
 ## Found in the short special (December 2026)
 
 - When a line names a thing ("this little twig"), the right thing must be in the beak or paw at that moment. In a leaf heap, pieces 3 and 6 are twigs; choose them with `order`.

@@ -4,10 +4,11 @@
 // Numbers are thirds of a picture dot: (0, 0) is dot (360, 440) of the picture.
 import * as THREE from 'three';
 import type { Look } from './character';
-import type { Pose } from './pose';
+import { pose, type Pose } from './pose';
 import { clamp, lerp, smooth } from './types';
 
 import { drawChick } from './flatchick';
+import { drawCrow } from './flatcrow';
 import { drawChikku } from './flatchikku';
 import { INK, FUR, STRIPE, WHITE, BEIGE, LIGHT, SHADE, SKIN, SKINS, MINNU, CUBS, MUMS, LINE, K, GROUND, MIDDLE, BOX, ROOMY, dress, mixP, shift, trace, area, points, ink, inside, along, dim, carry, type P, type Pen } from './flatpen';
 import { HEADS } from './flatheads';
@@ -188,7 +189,7 @@ function clearEye(c: Pen, e: (typeof EYES)[0], gx: number, gy: number) {
   ellipse(c, x, y, (soft ? 72 : 68) * s, (soft ? 76 : 86) * s, 'rgb(10,18,24)'); ellipse(c, x - 34 * s, y - 44 * s, 32 * s, 34 * s, '#fff'); ellipse(c, x + 33 * s, y + 40 * s, 12 * s, 12 * s, 'rgba(255,255,255,.75)');
 }
 function eye(c: Pen, e: (typeof EYES)[0], o: Pose, flip: number) {
-  const round = () => c.ellipse(e.x, e.y, e.a, e.b, 0, 0, 7), wide = 1 + 0.07 * clamp(-o.lid / 0.3, 0, 1), shut = clamp(o.lid * (1 + 0.5 * clamp(o.squint, 0, 1)), 0, 1), gx = clamp(o.lookX * flip + o.headY * flip * 0.12 - o.gaze, -0.45, 0.45) * 78, gy = -clamp(o.lookY, -0.4, 0.4) * 70;
+  const round = () => c.ellipse(e.x, e.y, e.a, e.b, 0, 0, 7), wide = 1 + 0.07 * clamp(-o.lid / 0.3, 0, 1), shut = clamp(o.lid * (1 + 0.5 * clamp(o.squint, 0, 1)), 0, 1), gx = clamp(o.lookX * flip + o.headY * flip * 0.12 - o.gaze, -0.45, 0.45) * 78, gy = -(clamp(o.lookY, -0.4, 0.4) - 0.6 * clamp((-o.lookY - 0.6) / 0.3, 0, 1)) * 70;
   c.save(); c.translate(e.x, e.y); c.scale(wide, wide); c.translate(-e.x, -e.y);
   if (shut < 0.97) {
     c.save(); c.beginPath(); round(); c.clip(); c.fillStyle = 'rgb(12,30,30)'; c.fillRect(0, 0, 1400, 1200);
@@ -367,7 +368,12 @@ export function drawFlat(c: Pen, o: Pose, t: number, flip: number, who: FlatKey 
 }
 
 /** Drawn all round by flatchick.ts and flatchikku.ts, so they are never turned over. */
-const ROUND: Partial<Record<string, typeof drawChick>> = { kunju: drawChick, chikku: drawChikku };
+const ROUND: Partial<Record<string, typeof drawChick>> = { kunju: drawChick, chikku: drawChikku, kakkachan: drawCrow };
+/** Only the face, looking out at us as from a mirror: its middle is at (0, 0) and it reaches about 1 to each side. */
+export function facePicture(c: Pen, key: string, o: Pose, t: number, turned: boolean) {
+  const face = pose({ mouth: o.mouth, mRound: o.mRound, mWide: o.mWide, mTeeth: o.mTeeth, mTongue: o.mTongue, lid: Math.min(o.lid, 0.15), squint: o.squint, smile: Math.max(0.4, o.smile), brow: Math.max(0.25, o.brow), headR: 0.08 * Math.sin(t * 2.6) + (turned ? -0.1 : 0.1) }), round = ROUND[key], [x, y, r] = round ? [0, key === 'kakkachan' ? 1.0 : 0.98, key === 'kunju' ? 0.36 : 0.33] : [0.47, 1.06, 0.46], flip = turned ? 1 : -1;
+  c.save(); c.scale(1 / (r * K), 1 / (r * K)); if (!round) c.scale(flip, 1); c.translate(-MIDDLE + (round ? 0 : x * K), -GROUND + y * K); if (round) round(c, face, t, 0); else drawFlat(c, face, t, flip, key as FlatKey); c.restore();
+}
 export class FlatCharacter {
   root = new THREE.Group();
   private canvas = document.createElement('canvas'); private pen = this.canvas.getContext('2d', { willReadFrequently: true })!;
@@ -382,16 +388,35 @@ export class FlatCharacter {
     this.mat.map = this.map; this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.scale.setScalar(design.scale); }
   private texture() { const m = new THREE.CanvasTexture(this.canvas); m.colorSpace = THREE.SRGBColorSpace; m.generateMipmaps = false; m.minFilter = m.magFilter = THREE.LinearFilter; return m; }
   still = false;
+  /** Long shadows of the low sun: how strong (0: none) and which way they fall. The stage draws them (sets/light.ts). */
+  long = 0; falls = { x: 0, z: 0 }; shade?: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   apply(o: Pose, t: number) { this.pose = o; this.t = t; }
   /** Turns the drawing towards the camera and draws it just as finely as the picture needs. */
   face(cam: THREE.PerspectiveCamera, height: number, tint: number, page = 0) { // page: seen flat, as on a page this many cat-lengths high from its middle
     const p = this.root.position, dx = cam.position.x - p.x, dz = cam.position.z - p.z, az = page ? 0 : Math.atan2(dx, dz), o = this.pose, side = this.still && (CUBS.has(this.design.key) || MUMS.has(this.design.key)) ? Math.sin(this.root.rotation.y) : Math.sin(this.root.rotation.y - az); // Minnu stands in profile, so a camera that moves around must not turn her over
     const round = ROUND[this.design.key]; this.view = this.root.rotation.y - (this.still ? 0 : az); this.flip = round ? 1 : side > 0.12 ? -1 : 1; this.mat.color.set(tint);
-    const s = Math.max(0.5, 1 + o.squash); this.mesh.rotation.set(0, az - this.root.rotation.y, page ? o.wall : 0); this.mesh.castShadow = !page || this.root.position.y < 0.3; this.mesh.scale.set(this.flip / Math.sqrt(s), s, 1); this.mesh.position.y = o.lift; this.mesh.updateMatrix();
+    const s = Math.max(0.5, 1 + o.squash); this.mesh.rotation.set(0, az - this.root.rotation.y, page ? o.wall : 0); this.mesh.castShadow = !this.long && (!page || this.root.position.y < 0.3); this.mesh.scale.set(this.flip / Math.sqrt(s), s, 1); this.mesh.position.y = o.lift; this.mesh.updateMatrix();
+    this.mesh.visible = !page || this.seen(cam); this.throwShadow(); if (!this.mesh.visible) return; // drawing a friend nobody sees is what makes close-ups slow to save
     const far = Math.max(0.6, Math.hypot(dx, dz, cam.position.y - p.y - 0.8)), need = (page ? (height * this.design.scale) / (2 * page) : (height * this.design.scale) / (2 * far * Math.tan((cam.fov * Math.PI) / 360))) / K, q = [0.25, 0.4, 0.6, 0.85].find(v => v >= need * 1.05) ?? 1.1, B = this.box, w = Math.round(B.w * q), h = Math.round(B.h * q), c = this.pen;
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.map.dispose(); this.map = this.texture(); this.mat.map = this.map; }
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.map.dispose(); this.map = this.texture(); this.mat.map = this.map; if (this.shade) this.shade.material.uniforms.map.value = this.map; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(q, 0, 0, q, -B.x * q, -B.y * q);
     c.save(); if (o.tilt) { c.translate(MIDDLE, GROUND); c.rotate(-o.tilt * this.flip); c.translate(-MIDDLE, -GROUND); } if (round) round(c, o, this.t, this.view, butterfly); else drawFlat(c, o, this.t, this.flip, this.design.key as FlatKey); c.restore(); this.map.needsUpdate = true;
+  }
+  /** The same drawing once more, dark and lying on the grass: it moves, jumps and lifts a paw at the very same moment. */
+  private throwShadow() {
+    if (!this.long || !this.mesh.visible) { if (this.shade) this.shade.visible = false; return; }
+    if (!this.shade) {
+      this.shade = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ uniforms: { map: { value: this.map } }, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 at; uniform sampler2D map; void main() { gl_FragColor = vec4(texture2D(map, at).a); }' })); // only the outline counts, not the colours
+      this.shade.matrixAutoUpdate = false; this.shade.frustumCulled = false;
+    }
+    this.root.updateMatrixWorld(true); this.shade.visible = true; const f = this.falls;
+    this.shade.matrixWorld.set(1, f.x, 0, 0, 0, 0, 0, 0.01, 0, f.z, 1, 0, 0, 0, 0, 1).multiply(this.mesh.matrixWorld);
+  }
+  /** Is any of the drawing in the picture? With room to spare, for the shadow on the ground. */
+  private seen(cam: THREE.PerspectiveCamera) {
+    cam.updateMatrixWorld(); this.root.updateMatrixWorld(true); const { min, max } = (this.mesh.geometry.boundingBox ?? (this.mesh.geometry.computeBoundingBox(), this.mesh.geometry.boundingBox!)), m = this.mesh.matrixWorld;
+    const corners = [[min.x, min.y], [min.x, max.y], [max.x, min.y], [max.x, max.y]].map(([x, y]) => new THREE.Vector3(x, y, 0).applyMatrix4(m)), at = [...corners, ...(this.long ? corners.map(v => new THREE.Vector3(v.x + v.y * this.falls.x, 0, v.z + v.y * this.falls.z)) : [])].map(v => v.project(cam)); if (at.some(v => v.z > 1)) return true;
+    const xs = at.map(v => v.x), ys = at.map(v => v.y), l = Math.min(...xs), r = Math.max(...xs), b = Math.min(...ys), t = Math.max(...ys), w = (r - l) * 0.3, h = (t - b) * 0.15; return r + w > -1 && l - w < 1 && t + h > -1 && b - h < 1;
   }
   headCentre() { const o = this.pose, s = this.design.scale; if (this.design.key === 'chikku') return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.03 - 0.42 * (o?.quad ?? 0) - 0.25 * (o?.lie ?? 0)) * s, this.root.position.z); if (MUMS.has(this.design.key)) return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.14 - 0.72 * (o?.lie ?? 0) - 0.5 * Math.max(0, o?.dip ?? 0) - 0.06 * (o?.sit ?? 0)) * s, this.root.position.z); if (ROUND[this.design.key]) return new THREE.Vector3(this.root.position.x, this.root.position.y + (0.97 - 0.4 * (o?.lie ?? 0)) * s, this.root.position.z); return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.1 - 0.48 * (o?.lie ?? 0) - 0.4 * (o?.dip ?? 0)) * s, this.root.position.z); }
   dispose() { this.map.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }

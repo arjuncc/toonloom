@@ -39,9 +39,9 @@ const PIVOT = 118, NECK: V3 = [0, 442 - PIVOT, 43]; // the hips, and the middle 
 const BODY = finer(([[300, 70, 120, 50], [287, 100, 150, 80], [272, 118, 165, 112], [242, 135, 174, 142], [212, 144, 171, 160], [182, 147, 160, 163], [152, 143, 142, 145], [122, 132, 114, 116], [97, 112, 82, 92], [80, 86, 56, 68], [70, 52, 32, 42], [66, 16, 10, 12]] as Slice[]).map(([y, ...r]) => [y - PIVOT, ...r] as Slice));
 const HEAD = finer([[160, 30, 25, 22], [145, 78, 67, 58], [130, 100, 97, 78], [105, 125, 124, 103], [80, 141, 140, 121], [50, 154, 152, 135], [20, 161, 156, 144], [-10, 164, 157, 149], [-40, 165, 154, 153], [-70, 162, 147, 150], [-90, 153, 137, 140], [-110, 134, 120, 121], [-130, 104, 94, 93], [-147, 62, 60, 56], [-157, 15, 15, 15]]);
 export const slice = (s: Slice[], y: number): Slice => { let i = 0; while (i < s.length - 2 && y < s[i + 1][0]) i++; const a = s[i], b = s[i + 1], k = clamp((a[0] - y) / (a[0] - b[0] || 1), 0, 1); return a.map((v, n) => lerp(v, b[n], k)) as Slice; };
-interface Edge { p: P; y: number; az: number } // a place on the outline, how high on the body it is, and how far round from the front
+export interface Edge { p: P; y: number; az: number } // a place on the outline, how high on the body it is, and how far round from the front
 /** The outline of a round body as it is seen: for each direction of the picture the slice that reaches furthest. */
-function outline(s: Slice[], m: Mat, o: V3, n = 72): Edge[] {
+export function outline(s: Slice[], m: Mat, o: V3, n = 72): Edge[] {
   const all = Array.from({ length: n }, (_, i) => {
     const a = (i / n) * 2 * PI, ux = sin(a), uy = cos(a), xu = m.X[0] * ux + m.X[1] * uy, yu = m.Y[0] * ux + m.Y[1] * uy, zu = m.Z[0] * ux + m.Z[1] * uy; const reach = (q: Slice) => q[0] * yu + ((q[2] - q[3]) / 2) * zu + hypot(q[1] * xu, ((q[2] + q[3]) / 2) * zu); let best = -1e9, j = 0;
     s.forEach((q, k) => { const h = reach(q); if (h > best) { best = h; j = k; } });
@@ -52,7 +52,7 @@ function outline(s: Slice[], m: Mat, o: V3, n = 72): Edge[] {
   return all.filter((e, i) => { const q = all[(i + n - 1) % n].p; return hypot(e.p[0] - q[0], e.p[1] - q[1]) > 2.5; });
 }
 /** Tufts of fluff that stick out of the outline: [height, how far out, sharp], where grow says how much of them shows. */
-function fluffy(e: Edge[], jags: [number, number, number?][], grow: (az: number) => number): P[] {
+export function fluffy(e: Edge[], jags: [number, number, number?][], grow: (az: number) => number): P[] {
   const n = e.length, out: P[] = [], hi = jags[0][0], lo = jags[jags.length - 1][0], from = max(0, e.findIndex(q => q.y >= hi));
   for (let k = 0; k < n; k++) {
     const i = (from + k) % n, a = e[i], b = e[(i + 1) % n], down = b.y < a.y; if (!(a.y < hi && a.y > lo) || grow(a.az) < 0.03) out.push(a.p);
@@ -217,10 +217,10 @@ export function drawChick(c: Pen, o: Pose, t: number, view: number, butterfly?: 
     // the tuft on top
     const sway = o.flopS, tuft = (x: number, y: number, z: number, u: number, v: number, w: number, r: number, k: number) => { const a = o.flop * 0.55; feather(c, flat(at(headM, head, [x * lean, y, z])), flat(at(headM, head, [u * lean + 40 * sway, v - 34 * a, w - 26 * a])), r, k); }, lean = face < 0 ? lerp(1, -1, smooth((-face - 0.02) / 0.34)) : lerp(1, -1, smooth((face - 2.2) / 0.9)), left = -lean;
     tuft(-28, 147, -22, -34, 186, -30, 19, 0.08 * left); tuft(26, 139, 16, 60, 152, 60, 24, 0.14 * left); tuft(18, 140, 8, 62, 176, 56, 28, 0.04 * left); tuft(-4, 140, -4, 40, 206, 36, 38, -0.12 * left); 
-    if (front) {
+    if (f[2] > -0.45) { // turned a little away, the eye on our side is still seen
       const k = smooth((abs(face) - 0.3) / 1.2);
       for (const s of [1, -1]) {
-        const near_ = s * f[0] < 0, az = (EYE + (near_ ? 31 * k : 0)) * DEG * s, q = slice(HEAD, -3), spot: V3 = at(headM, head, [q[1] * sin(az) * 0.99, -4, q[2] * cos(az) * 0.99]);
+        const near_ = s * f[0] < 0; if (!front && !near_) continue; const az = (EYE + (near_ ? 31 * k : 0)) * DEG * s, q = slice(HEAD, -3), spot: V3 = at(headM, head, [q[1] * sin(az) * 0.99, -4, q[2] * cos(az) * 0.99]);
         if (o.blush > 0.03) { const b = slice(HEAD, -62), z = az * 1.32; onSkin(c, headM, at(headM, head, [b[1] * sin(z), -62, b[2] * cos(z)]), z, -0.3, () => { const g = c.createRadialGradient(0, 0, 2, 0, 0, 30); g.addColorStop(0, 'rgba(250,140,110,.62)'); g.addColorStop(1, 'rgba(250,140,110,0)'); c.globalAlpha *= clamp(o.blush, 0, 1); c.fillStyle = g; c.fillRect(-32, -32, 64, 64); }); }
         onSkin(c, headM, spot, az, 0, () => eye(c, { ...o, lookX: o.lookX }, s, near_ ? k : 0), 0.08);
         const r = slice(HEAD, 76), up = 5 * clamp(-o.lid * 3, 0, 1) + 4 * max(0, o.smile * 0.4), bz = az * 1.12; onSkin(c, headM, at(headM, head, [r[1] * sin(bz), 74 + up, r[2] * cos(bz)]), bz, 0.42, () => { const b = o.brow; ink(c, [[s * 19, 11 - 8 * b * -1 * 0 + 9 * max(0, b) - 10 * max(0, -b)], [s * 7, -1 + 1 * b], [s * -15, 3 - 13 * max(0, b) + 13 * max(0, -b)]], 5.6, 0.45, 0.35); }, 0.1);

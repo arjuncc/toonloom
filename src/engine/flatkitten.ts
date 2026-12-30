@@ -5,6 +5,7 @@ import { clamp, lerp, smooth } from './types';
 import { INK, FUR, LIGHT, STRIPE, WHITE, SHADE, SKIN, GROUND, MIDDLE, trace, area, points, ink, inside, along, dim, type P, type Pen } from './flatpen';
 import { joint, tube, type SideTools } from './flatside';
 import { drawWand, WAND } from './sets/toys';
+import { drawStone } from './sets/pond';
 import { boxBack, boxFront, rope, skid, wag, wool, CARD, RIM } from './flatprops';
 
 type V = [number, number];
@@ -115,6 +116,7 @@ export function drawKitten(c: Pen, o: Pose, t: number, tools: SideTools, held?: 
   if (o.rope > 0.02) { const at = (m: Limb): P => [m.foot[0] - 4, m.foot[1] - 7]; rope(c, at(legs.fl), at(legs.fr), o.rope, clamp(o.taut, 0, 1)); if (o.rope > 0.6) { holds(legs.fl, 17); holds(legs.fr, 17); } }
   if (o.wand > 0.5) { const m = legs.fl; c.save(); c.translate(m.foot[0] - 5, m.foot[1] - 8); c.rotate(lerp(-2.75, -0.42, smooth((clamp(o.wandA, 0, 1) - 0.42) / 0.58))); // straight up out of the bottle first, and only then round
     drawWand(c, WAND * UNIT, clamp(o.wandA * 2 - 0.6, 0, 1)); c.restore(); holds(m, 15); } // turned round forwards, from pointing down into the bottle to standing in front of her mouth
+  if (o.gem > 0.5) { const m = legs.fl, k = smooth((o.gem - 1.085) / 0.045); c.save(); c.translate(m.foot[0] - lerp(12, 6, k), m.foot[1] - lerp(9, 24, k)); drawStone(c, UNIT, { shine: 0.9 }, o.gem * 10); c.restore(); holds(m, 13); }
   if (o.yarn > 0.02) wool(c, CENTRE - o.yarnX * UNIT, -(o.yarnX * UNIT) / 25, smooth(o.yarn));
   if (o.skid > 0.02) skid(c, [Math.min(legs.fr.foot[0], legs.fl.foot[0]), SOLE - 3], [legs.br.foot[0], SOLE - 5], o.skid, t);
   c.restore();

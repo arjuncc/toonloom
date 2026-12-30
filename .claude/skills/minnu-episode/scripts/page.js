@@ -20,4 +20,14 @@ window.saveAll = async ids => {
   for (const id of ids) { const at = Date.now(); try { const p = await (await fetch('/api/projects/' + id)).json(); made[id] = await X.exportVideo(stage, p, 1080, (n, of) => { if (n % 20 === 0) window.prog = `${id} ${n}/${of} ${Math.round((Date.now() - at) / 1000)}s`; }, new AbortController().signal); } catch (e) { made[id] = 'failed ' + e; break; } }
   window.prog = 'all done';
 };
+/** Saves only the pictures from second a to second b of a project, without sound, so that two pages can share one film; parts.mjs puts them together. */
+window.saveShare = async (id, a, b) => {
+  const S = await import('/src/engine/stage.ts'), X = await import('/src/engine/exporter.ts'), A = await import('/src/engine/audio.ts'), stage = new S.Stage(), at = Date.now(); window.made = {}; window.prog = 'begins';
+  try {
+    const p = await (await fetch('/api/projects/' + id)).json(); await A.loadAll(p); const loud = A.loudness(p); await X.picturesReady(p);
+    const part = { ...p, name: `${id} part ${a} to ${b}`, scenes: [{ ...p.scenes[0], duration: b - a }], cues: [], audio: [] }, from = Math.round(a * p.fps);
+    const shifted = { renderer: stage.renderer, draw: (c, _, t) => stage.draw(c, p, (from + Math.round(t * p.fps)) / p.fps, loud) };
+    made[id] = await X.exportVideo(shifted, part, 1080, (n, of) => { if (n % 20 === 0) window.prog = `${id} ${n}/${of} ${Math.round((Date.now() - at) / 1000)}s`; }, new AbortController().signal); window.prog = 'all done';
+  } catch (e) { made[id] = 'failed ' + e; }
+};
 'ready';

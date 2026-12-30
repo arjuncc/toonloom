@@ -12,6 +12,11 @@ import { picOf } from './orchard';
 import { Things } from './sets/things';
 import { rain, SHELTER, Toys } from './sets/toys';
 import { Brook, flutterTalk } from './sets/brook';
+import { daylight, Life, stages } from './sets/life';
+import { Shine } from './sets/shine';
+import { Pond } from './sets/pond';
+import { Sunlight } from './sets/light';
+import { fall, longShadows } from './light';
 import { paleAt, skyAt } from './toys';
 import { uTime } from './sets/nature';
 import { groundHeight } from './sets/ground';
@@ -25,7 +30,7 @@ export class Stage {
   private sun = new THREE.DirectionalLight(); private fill = new THREE.HemisphereLight();
   private set?: SetView; private setKey?: SetKey;
   private pool = new Map<CharKey, Puppet[]>(); private onStage: { id: string; c: Puppet }[] = [];
-  private things = new Things(); private toys = new Toys(); private brook = new Brook(); private now?: { scene: Scene; t: number; half: number };
+  private things = new Things(); private toys = new Toys(); private brook = new Brook(); private life = new Life(); private sunlight = new Sunlight(); private shine = new Shine(); private pond = new Pond(); private now?: { scene: Scene; t: number; half: number };
   private w = 0; private h = 0;
 
   constructor() {
@@ -33,7 +38,7 @@ export class Stage {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    this.scene.add(this.things.group, this.toys.group, this.brook.group);
+    this.scene.add(this.things.group, this.toys.group, this.brook.group, this.life.group, this.sunlight.group, this.shine.group, this.pond.group);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.034; this.sun.shadow.radius = 5;
     Object.assign(this.sun.shadow.camera, { left: -8.5, right: 8.5, top: 7, bottom: -5, near: 0.5, far: 30 });
     this.scene.add(this.sun, this.sun.target, this.fill);
@@ -67,15 +72,21 @@ export class Stage {
     this.camera.fov = cam.fov; this.camera.position.set(...cam.pos); this.camera.lookAt(...cam.look); this.camera.updateProjectionMatrix();
     const pic = picOf(scene.set), drawn = pic ? frame(this.camera, cam.look, Math.hypot(...cam.look.map((v, i) => v - cam.pos[i])) * Math.tan((cam.fov * Math.PI) / 360), this.camera.aspect, pic) : 0; // this place is one big drawing: the camera moves inside it
     const grey = skyAt(scene, local).cloud, tint = grey ? new THREE.Color(1 - 0.13 * grey, 1 - 0.09 * grey, 1 - 0.05 * grey).getHex(THREE.LinearSRGBColorSpace) : 0xffffff, eye = drawn ? null : this.camera.position; this.now = { scene, t: local, half: drawn };
-    this.things.update(scene, local, eye); this.toys.update(scene, local, eye, all_.map(({ char, s }) => ({ char, x: s.x, y: s.y, z: s.z, heading: s.heading, pose: s.pose, scale: DESIGNS[char].scale })), tint, pic); this.brook.update(scene, local, tint, scene.things?.some(q => q.kind === 'butterfly') ? flutterTalk(loud, p.cues, t) : 0);
+    this.things.update(scene, local, eye); this.toys.update(scene, local, eye, all_.map(({ char, s }) => ({ char, x: s.x, y: s.y, z: s.z, heading: s.heading, pose: s.pose, scale: DESIGNS[char].scale })), tint, pic); this.brook.update(scene, local, tint, scene.things?.some(q => q.kind === 'butterfly') ? flutterTalk(loud, p.cues, t) : 0); this.life.update(scene, local, tint, this.camera, this.w, this.h, loud, p.cues, t);
+    const long = pic ? longShadows(scene, local) : 0, F = fall(scene.set), d = long ? [-F.x, 1, -F.z].map(v => (v * 9.5) / Math.hypot(F.x, 1, F.z)) as [number, number, number] : this.set!.sun.dir; this.sun.position.set(...d).multiplyScalar(1.4); // things that throw a shadow of the old kind throw it the same way
+    this.sunlight.update(scene, local, this.camera, pic, all_.map(({ char, s }) => ({ char, x: s.x, z: s.z })), this.w, this.h);
+    this.pond.update(scene, local, tint, this.camera, this.w, this.h, loud, p.cues, t);
+    this.shine.update(scene, local, tint, this.camera, all_, this.w, this.h);
+    for (const { c } of this.onStage) if (c instanceof FlatCharacter) { c.long = long; c.falls = F; }
     for (const { c } of this.onStage) if (c instanceof FlatCharacter) c.face(this.camera, this.h, scene.set === 'room' ? 0xf2e3d2 : tint, drawn);
+    this.sunlight.shadows(this.renderer, this.camera, this.onStage.flatMap(({ c }) => (long && c instanceof FlatCharacter && c.shade?.visible ? [c.shade] : [])), long, this.w, this.h);
     this.renderer.render(this.scene, this.camera);
     return cam;
   }
   draw(ctx: CanvasRenderingContext2D, p: Project, t: number, loud?: Loudness, free?: CameraState, fades = true): CameraState {
     const { width: w, height: h } = ctx.canvas; this.resize(w, h);
     const cam = this.render(p, t, loud, free);
-    ctx.globalAlpha = 1; ctx.drawImage(this.renderer.domElement, 0, 0, w, h); this.weather(ctx, t); const n = this.now!, pale = paleAt(n.scene, n.t); if (pale > 0.004) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = pale; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } if (n.scene.dream) dream(ctx); if (n.scene.title && n.t > n.scene.title.start) lettering(ctx, n.scene.title.text, n.t - n.scene.title.start);
+    ctx.globalAlpha = 1; ctx.drawImage(this.renderer.domElement, 0, 0, w, h); this.weather(ctx, t); const n = this.now!, pale = paleAt(n.scene, n.t), show = n.scene.things?.find(q => q.kind === 'lifecycle'); daylight(ctx, n.scene, n.t); if (show && !free) stages(ctx, n.t - (show.show?.start ?? 0), show.show?.sec ?? n.scene.duration, t); if (pale > 0.004) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = pale; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } if (n.scene.dream) dream(ctx); if (n.scene.title && n.t > n.scene.title.start) lettering(ctx, n.scene.title.text, n.t - n.scene.title.start);
     if (!free && fades) { const f = fadeAt(p, t); if (f > 0) { ctx.fillStyle = `rgba(0,0,0,${f})`; ctx.fillRect(0, 0, w, h); } }
     if (!p.hideSubtitles) subtitles(ctx, p, t);
     return cam;
@@ -102,7 +113,7 @@ export class Stage {
   }
   /** The friend, or the thing to hide behind, at a point of the picture: whichever is in front. */
   pick(nx: number, ny: number): { kind: 'actor' | 'thing'; id: string } | null {
-    const id = this.pickActor(nx, ny), z = this.onStage.find(o => o.id === id)?.c.root.position.z ?? -Infinity, thing = this.things.pick(this.ray(nx, ny), z) ?? this.toys.pick(this.ray(nx, ny), this.now?.scene, this.now?.t ?? 0, z) ?? this.brook.pick(this.ray(nx, ny), this.now?.scene, this.now?.t ?? 0, z); return thing ? { kind: 'thing', id: thing } : id ? { kind: 'actor', id } : null;
+    const id = this.pickActor(nx, ny), z = this.onStage.find(o => o.id === id)?.c.root.position.z ?? -Infinity, thing = this.things.pick(this.ray(nx, ny), z) ?? this.toys.pick(this.ray(nx, ny), this.now?.scene, this.now?.t ?? 0, z) ?? this.life.pick(this.ray(nx, ny), this.now?.scene, this.now?.t ?? 0, z) ?? this.pond.pick(this.ray(nx, ny), this.now?.scene, this.now?.t ?? 0, z) ?? this.brook.pick(this.ray(nx, ny), this.now?.scene, this.now?.t ?? 0, z); return thing ? { kind: 'thing', id: thing } : id ? { kind: 'actor', id } : null;
   }
 }
 
