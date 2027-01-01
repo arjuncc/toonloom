@@ -13,7 +13,7 @@ import { clamp, lerp, smooth, type ActionKey, type Mood } from './types';
 export type Posture = 'stand' | 'sit' | 'lie';
 /** flat: a drawn cat. upright: a drawn animal on two legs, which moves like a biped. */
 export type Plan = 'quad' | 'biped' | 'flat' | 'upright';
-export interface Ctx { u: number; dur: number; t: number; dist: number; seed: number; posture: Posture; plan: Plan; side?: boolean; gap?: number; small?: boolean; pup?: boolean; chick?: boolean; squirrel?: boolean; crow?: boolean; mum?: 'malu' | 'july'; left?: boolean; go?: boolean; begun?: boolean; low?: boolean; stuck?: boolean; open?: boolean; dip?: number; toward?: boolean; part?: 'run' | 'up' | 'top' | 'along' }
+export interface Ctx { u: number; dur: number; t: number; dist: number; seed: number; posture: Posture; plan: Plan; side?: boolean; gap?: number; small?: boolean; pup?: boolean; chick?: boolean; squirrel?: boolean; crow?: boolean; mum?: 'malu' | 'july'; left?: boolean; go?: boolean; begun?: boolean; low?: boolean; stuck?: boolean; /** a coconut floats in the tub in front: over the rim and onto it; for Kunju's flap: it stands on the coconut */ rim?: boolean; open?: boolean; dip?: number; toward?: boolean; part?: 'run' | 'up' | 'top' | 'along' }
 const seedOf = (c: Ctx) => Math.abs(c.seed * 7.31);
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor } = Math;
 const BEAT = 2; // beats per second for dancing and singing
@@ -174,9 +174,42 @@ export function act(a: ActionKey, c: Ctx): Pose {
     const o: Ctx = { ...c, posture: 'sit' }, own = c.crow ? crowAct('sit', o) : c.chick ? chickAct('sit', o) : c.squirrel ? chikkuAct('sit', o) : c.mum ? mumAct('sit', o) : c.pup ? pupAct('sit', o) : posture(o), k = smooth(u / 0.3), g = sin(t * 1.9 + c.seed), look = smooth(abs(g) * 2.5 - 1) * Math.sign(g), w = a === 'rustle' ? shakes(u, dur) * sin(u * 26) : 0, v = (u - 1.2) % 4, tw = c.squirrel && v > 0 && v < 0.55 ? sin((v / 0.55) * TAU) * sin((v / 0.55) * Math.PI) : 0; // now and then Chikku's tail gives him away
     return add(own, { hy: (c.chick ? -0.01 : -0.05) * k, squash: -0.05 * k, headP: 0.07 * k, headY: (0.16 * look + 0.1 * w), lookX: 0.3 * look * k, earP: 0.35 * k, hx: 0.035 * w, headR: 0.08 * w, smile: 0.35 * k, brow: 0.3 * k, ...(c.squirrel ? { tailF: 0.9 * tw, tailB: 0.35 * Math.abs(tw) } : {}) });
   }
+  if (a === 'listen') { // sits, leans over and lays one ear on what stands beside it; the eyes go from side to side, close, and open wide
+    const o: Ctx = { ...c, posture: 'sit' }, own = c.mum ? mumAct('sit', o) : c.pup ? pupAct('sit', o) : posture(o), k = smooth(u / 0.45) * smooth((dur - u) / 0.35), g = sin(u * 1.9), shut = smooth(Math.sin(u * 1.5 - 0.9) * 4 - 1);
+    return add(own, { headR: (c.left ? -1 : 1) * (c.low ? 0.7 : 0.62) * k, dip: (c.low ? 0.9 : 0.5) * k, hz: 0.1 * k, headP: 0.02 * sin(u * 2.4) * k, lookX: 0.25 * g * k, lid: 0.55 * shut * k, brow: 0.2 * k, mouth: -own.mouth, smile: 0.1 * k, earP: -0.1 * k, tailF: 0.2 * sin(u * 3) * k });
+  }
   if (a === 'catch') { // reaches and jumps for a bubble: the same as with the butterfly, or up on the hind legs
     if (c.chick || c.crow || c.squirrel || c.mum) return { ...(c.crow ? crowAct('bat', c) : c.chick ? chickAct('bat', c) : c.squirrel ? chikkuAct('bat', c) : mumAct('bat', c)), toy: 0 };
     const v = c.pup ? pupAct('cheer', c) : act('play', { ...c, gap: 2.4 }); const rear = c.pup ? 0 : clamp(-v.hp / 0.6, 0, 1) * inOut; return add(v, { fly: 0.34 * rear, fry: 0.3 * rear, flz: -0.06 * rear, frz: -0.04 * rear, headP: -0.1 * inOut, lookY: 0.25 * inOut });
+  }
+  if (a === 'ride') { // sits and rocks from side to side, one way and back in a second; everybody in the same rhythm, as in a little train
+    const own = act('sit', { ...c, posture: 'sit' }), k = inOut, s = sin(TAU * t) * k, hop = abs(sin(TAU * t)) * k; return add(own, { hr: -0.17 * s, hp: c.plan === 'flat' ? (c.mum ? -0.18 : -0.26) * s : 0, hx: 0.065 * s, headR: (c.chick || c.squirrel || c.crow ? -0.08 : 0.08) * s, hy: 0.02 * hop, tailF: 0.35 * sin(TAU * t - 0.7) * k, flop: c.pup || c.chick || c.squirrel ? 0.12 * hop : 0, smile: 0.35 * k });
+  }
+  if (a === 'puffair') { // a breath in with the head up, then leaning forward with a round little mouth and full cheeks, blowing
+    const rests = c.posture === 'sit' ? 'sit' : 'stand', own = c.chick ? chickAct(rests, c) : c.squirrel ? chikkuAct(rests, c) : c.mum ? mumAct(rests, c) : c.pup ? pupAct(rests, c) : posture(c);
+    const before = smooth(u / 0.25) * (1 - smooth((u - 0.4) / 0.18)), out = smooth((u - 0.4) / 0.18) * smooth((dur - u) / 0.3), pant = 0.85 + 0.15 * sin(u * 11);
+    return add(own, { headP: -0.1 * before + 0.08 * out, hp: -0.05 * before + 0.08 * out, hz: 0.05 * out, mouth: 0.1 * before + 0.42 * out * pant, mRound: out, smile: -0.5 * out, blush: 0.7 * out, puff: c.squirrel ? 0.5 * before + 0.9 * out : 0, lid: -0.1 * before + 0.28 * out, tailS: 0.4 * out });
+  }
+  if (a === 'yawn') { // opens slowly, stays wide open with the eyes shut and the head back, and ends quickly with a small round mouth. begun: wide open from the start; stuck: still wide open at the end (the next scene goes on with it); low: only says "aah", the eyes stay open
+    const rests = c.posture === 'sit' ? 'sit' : 'stand', own = c.crow ? crowAct(rests, c) : c.chick ? chickAct(rests, c) : c.squirrel ? chikkuAct(rests, c) : c.mum ? mumAct(rests, c) : c.pup ? pupAct(rests, c) : posture(c);
+    const slow = c.low ? 0.35 : min(0.9, dur * 0.36), shutting = c.low ? 0.2 : 0.42, k = (c.begun ? 1 : smooth(u / slow)) * (c.stuck ? 1 : smooth((dur - u) / shutting)), breath = c.begun ? 1 : smooth(u / (slow * 0.8)), fall = c.low ? 0 : smooth((u - dur + shutting) / 0.16) * smooth((dur - u) / 0.1), eyes = c.low ? 0 : (c.begun ? 1 : smooth((u - slow * 0.25) / (slow * 0.5))) * smooth((dur - 0.02 - u) / 0.16), q = sin(u * 30) * k * (c.low ? 0 : 1);
+    const lifts = c.chick ? { flop: 0.25 * k } : c.pup ? { flop: c.low ? 0 : 0.18 * k } : { earP: -0.35 * k };
+    return add(own, { ...lifts, hy: (0.022 * breath + 0.002 * q) * k, headP: c.low ? -0.1 * k : -0.24 * k + 0.07 * fall, headR: c.low ? 0 : 0.07 * k + 0.004 * q, lid: eyes, squint: 0.1 * eyes, mouth: k, gape: (c.low ? 0.7 : 1) * smooth((k - 0.35) / 0.65), mRound: 0.9 * fall, smile: c.low ? 0 : -0.62 * (c.begun ? 1 : smooth(u / 0.22)) * smooth((dur - u) / 0.25), brow: c.low ? 0 : 0.5 * k, tailS: 0.3 * k });
+  }
+  if (a === 'perk' || a === 'nose') { // ears up: it has understood. Nose: stretches the nose towards what it looks at, with two little pushes
+    const rests = c.posture === 'sit' ? 'sit' : 'stand', own = c.mum ? mumAct(rests, c) : c.pup ? pupAct(rests, c) : posture(c);
+    const k = smooth(u / 0.22) * smooth((dur - u) / 0.3), pop = sin(Math.PI * clamp(u / 0.32, 0, 1));
+    if (a === 'perk') return add(own, { earP: k * (0.9 * sin(Math.PI * clamp(u / 0.28, 0, 1)) * (u < 0.28 ? 1 : 0) - 0.9 * smooth((u - 0.26) / 0.12) + 0.55 * sin(Math.PI * clamp((u - 0.62) / 0.24, 0, 1))), lid: -0.34 * k, headP: -0.1 * k, lift: 0.07 * pop, squash: 0.03 * pop, smile: 0.5 * k, mouth: 0.18 * k, tailS: 0.5 * k });
+    const push = 1 + 0.4 * sin(u * 6.5); if (c.small && rests === 'sit') return add(own, { hp: 0.045 * k * push, hz: 0.02 * k * push, headP: -0.02 * k, headR: 0.05 * k, earP: -0.25 * k, lid: -0.2 * k, tailS: 0.5 * k, tailF: 0.4 * sin(u * 9) * k }); // sitting, the head must not leave the shoulders
+    return add(own, { hz: 0.1 * k * push, hp: 0.13 * k * push, headP: -0.24 * k * push, earP: -0.25 * k, lid: -0.2 * k, tailS: 0.5 * k, tailF: 0.4 * sin(u * 9) * k });
+  }
+  if (a === 'peer' && c.small) { // the nose very close to something on the ground, the eyes wide open and round, quite still
+    const rests = c.posture === 'sit' ? 'sit' : 'stand', own = c.pup ? pupAct(rests, c) : posture(c), k = smooth(u / 0.45) * smooth((dur - u) / 0.35), tip = sin(u * 1.7) * k;
+    return add(own, { dip: 0.62 * k, hz: 0.07 * k, hp: 0.14 * k, headP: 0.14 * k, headR: 0.045 * tip, lid: -0.3 * k, brow: 0.45 * k, lookY: -0.55 * k, lookX: 0.08 * tip, earP: -0.12 * k, tailS: -0.2 * k, smile: -0.25 * k, mRound: 0.35 * k });
+  }
+  if (a === 'draw' && c.small) { // one front paw, wet, goes about on the stone; the head follows it
+    const k = smooth(u / 0.3) * smooth((dur - u) / 0.3), w = u * 7.4, sway = sin(w) * k, lift = max(0, sin(w * 0.5 + 1)) * k;
+    return add(posture({ ...c, posture: 'stand' }), { frz: (0.6 + 0.17 * sin(w)) * k, fry: (0.05 + 0.04 * max(0, cos(w)) + 0.03 * lift) * k, hz: (0.05 + 0.035 * sin(w)) * k, hp: 0.12 * k, hy: -0.035 * k, arch: 0.1 * k, dip: 0.44 * k, headP: 0.13 * k + 0.02 * sway, headR: 0.04 * sway, lookY: -0.6 * k, lookX: 0.12 * sway, lid: 0.1 * k, tailP: 0.18 * k, tailS: 0.5 * k, tailF: 0.35 * sin(u * 3.2) * k, flop: c.pup ? 0.14 * k : 0, smile: 0.65 * k });
   }
   if (c.crow) return crowAct(a, c);
   if (c.chick) return chickAct(a, c);
@@ -184,15 +217,27 @@ export function act(a: ActionKey, c: Ctx): Pose {
   if (a === 'share') a = 'talk'; // the mango is cut while it is being said
   if (a === 'point' && c.small) { const k = smooth(c.u / 0.35) * smooth((c.dur - c.u) / 0.35), w = sin(c.u * 5) * k; return add(posture({ ...c, posture: 'stand' }), { flz: ((c.begun ? 0.46 : c.low ? 0.5 : 0.6) + (c.low ? 0.03 : 0.02) * w) * k, fly: ((c.begun ? 1.02 : c.low ? 0.2 : 0.72) + (c.low ? -0.03 : 0.03) * w) * k, palmL: (c.low ? 0.1 : 0.55) * k, hp: (c.begun ? -0.12 : c.low ? 0.05 : -0.07) * k, headP: (c.begun ? -0.16 : c.low ? 0.16 : -0.04) * k, dip: (c.low ? 0.3 : 0) * k, frz: 0.04 * k, tailS: 0.4 * k, smile: 0.4 * k, mouth: chatter(c.t, c.seed) * k }); }
   if (a === 'count' && c.small) { // sits with both paws over the eyes, nodding with the numbers; at the end one paw slips down and an eye peeps out
-    const k = inOut, peep = smooth((u - dur + 1.15) / 0.25) * (1 - smooth((u - dur + 0.3) / 0.2)), nod = sin(u * 5.6) * (1 - peep), base = posture({ ...c, posture: 'sit' });
-    return add(base, { cover: k, flz: (c.pup ? 0.12 : 0.185) * k, fly: (0.83 - 0.17 * peep) * k, frz: 0.03 * k, fry: (0.83 - 0.17 * peep) * k, headP: (0.1 + 0.035 * nod) * k, headR: (0.05 * sin(u * 2.8) - 0.09 * peep) * k, lid: (1 - 1.1 * peep) * k, squint: 0.3 * k * (1 - peep), lookX: 0.25 * peep, smile: 0.35 * k, tailF: 0.5 * sin(u * 5.6) * k, hp: 0.02 * k });
+    // low: keeps them there to the end; begun: they are there already (both for a wait that goes over a cut)
+    const k = c.low ? smooth(u / 0.35) : c.begun ? smooth((dur - u) / 0.3) : inOut, peep = c.low ? 0 : smooth((u - (c.begun ? 0.25 : dur - 1.15)) / 0.25) * (1 - smooth((u - dur + 0.3) / 0.2)), nod = sin(u * 5.6) * (1 - peep), base = posture({ ...c, posture: 'sit' });
+    return add(base, { cover: k, flz: (c.pup ? 0.12 : 0.185) * k, fly: (0.83 - 0.17 * peep) * k, frz: 0.03 * k, fry: (0.83 - (c.begun ? 0 : 0.17) * peep) * k, headP: (0.1 + 0.035 * nod) * k, headR: (0.05 * sin(u * 2.8) - 0.09 * peep) * k, lid: (1 - 1.1 * peep) * k, squint: 0.3 * k * (1 - peep), lookX: 0.25 * peep, smile: 0.35 * k, tailF: 0.5 * sin(u * 5.6) * k, hp: 0.02 * k });
   }
   if (a === 'flower' && c.small) { // reaches out with a flower and lets it go
     const k = inOut, go = smooth((u - LETGO + 0.3) / 0.3) * (1 - smooth((u - LETGO - 0.25) / 0.4)); return add(posture({ ...c, posture: 'stand' }), { flz: (0.6 + 0.04 * go) * k, fly: (0.56 - 0.12 * go) * k, hz: 0.04 * k + 0.03 * go, hp: 0.05 * go, lookY: -0.28 * k, headP: 0.05 * k, smile: 0.7 * k, tailS: 0.4 * k, tailF: 0.3 * sin(u * 5) * k });
   }
+  if (a === 'press' && c.small && c.low) { // a paw into a bowl: up over the rim, down into the paint, a moment there, and out the same way
+    const away = dur - u, high = smooth(u / 0.18) * smooth(away / 0.18), k = smooth((u - 0.04) / 0.3) * smooth((away - 0.04) / 0.3), down = smooth((u - 0.28) / 0.2) * smooth((away - 0.28) / 0.2);
+    return add(posture({ ...c, posture: 'stand' }), { frz: 0.7 * k, fry: lerp(0.47, 0.08, down) * high, hp: 0.05 * k + 0.05 * down, arch: 0.06 * k, dip: 0.2 * k + 0.2 * down, headP: 0.1 * k, headR: 0.03 * k, lookY: -0.6 * k, lid: 0.12 * k, tailP: 0.12 * k, tailS: 0.5 * k, tailF: 0.2 * sin(u * 4) * k, flop: c.pup ? 0.18 * k : 0, smile: 0.5 });
+  }
+  if (a === 'press' && c.small) { // a paw print: after a film of a kitten that feels for water. The shoulders sink, the hind end stays up, one leg goes down almost straight, the head follows the paw
+    const get = smooth(u / 0.42), off = smooth((u - dur + 0.42) / 0.4), k = get * (1 - off), lift = sin(Math.PI * clamp(u / 0.42, 0, 1)) * 0.17 + sin(Math.PI * clamp((u - dur + 0.42) / 0.42, 0, 1)) * 0.2, press = smooth((u - 0.4) / 0.1) * (1 - smooth((u - dur + 0.5) / 0.12));
+    return add(posture({ ...c, posture: 'stand' }), { frz: 0.45 * k, fry: lift, hp: 0.1 * k + 0.02 * press, hy: -0.035 * k, arch: 0.1 * k, dip: 0.42 * k + 0.05 * press, headP: 0.12 * k, headR: 0.03 * k, lookY: -0.6 * k, lid: 0.12 * k, tailP: 0.12 * k, tailS: 0.5 * k, tailF: 0.2 * sin(u * 4) * k, flop: c.pup ? 0.18 * k : 0, smile: 0.5 });
+  }
+  if (a === 'showpaw' && c.small) { // one front paw held out with the clean pads towards us, proudly
+    const k = smooth(u / 0.35) * smooth((dur - u) / 0.32), w = sin(u * 4.2) * k; return add(posture({ ...c, posture: 'stand' }), { flz: (0.52 + 0.015 * w) * k, fly: (0.56 + 0.03 * w) * k, palmL: k, hp: -0.06 * k, headP: -0.07 * k, headR: 0.05 * w, frz: 0.03 * k, tailS: 0.6 * k, tailF: c.pup ? 0.5 * sin(u * 12) * k : 0.15 * w, smile: 0.7 * k, lid: 0.12 * k, flop: c.pup ? 0.05 * k : 0, mouth: 0.4 * k });
+  }
   if (a === 'tap' && c.small) { // one paw forward, two soft touches
     const k = inOut, pat = max(0, sin((u - 0.35) * TAU * 1.5)) * smooth((u - 0.35) / 0.1) * (1 - smooth((u - dur + 0.45) / 0.15));
-    return add(posture({ ...c, posture: 'stand' }), { frz: (0.5 + 0.05 * pat) * k, fry: ((c.low ? 0.42 : 0.6) - 0.16 * pat) * k, hz: 0.05 * k, hp: 0.02 * k, dip: 0.1 * k, lookY: -0.1 * k, headR: 0.05 * k, smile: 0.5 * k, mouth: 0.25 * k, tailS: 0.4 * k });
+    return add(posture({ ...c, posture: 'stand' }), { rim: c.rim ? 0.9 * k : 0, frz: (c.rim ? k * k : k) * ((c.rim ? 0.72 : 0.5) + 0.05 * pat), fry: ((c.rim ? 0.64 : c.low ? 0.42 : 0.6) - (c.rim ? 0.14 : 0.16) * pat) * k, hz: 0.05 * k, hp: 0.02 * k, dip: 0.1 * k, lookY: -0.1 * k, headR: 0.05 * k, smile: 0.5 * k, mouth: 0.25 * k, tailS: 0.4 * k });
   }
   if ((a === 'wand' || a === 'blow') && c.small) { // the far paw takes the wand out of the bottle, dips it, holds it in front of the mouth and she blows
     const w = wandAt({ action: a, dip: c.dip }, u, dur, Boolean(c.begun), Boolean(c.open)), arm = (c.begun ? 1 : smooth(u / 0.35)) * (c.open ? 1 : smooth((dur - u) / 0.3)), k = clamp(w.up, 0, 1), low = 1 - k, stir = sin(u * 9) * low * w.hold, puff = w.blow * (0.8 + 0.2 * sin(u * 11));
@@ -210,6 +255,9 @@ export function act(a: ActionKey, c: Ctx): Pose {
     const down = smooth(u / 0.45) * (1 - smooth((u - 0.62) / 0.28)), up = smooth((u - 0.6) / 0.3) * (1 - smooth((u - 1.1) / 0.18)), toss = smooth((u - 1.04) / 0.16) * (1 - smooth((u - 1.34) / 0.32));
     return add(posture({ ...c, posture: 'stand' }), { frz: 0.5 * down + 0.55 * up + 0.38 * toss, fry: 0.1 * down + 0.46 * up + 0.74 * toss, hz: 0.07 * down + 0.03 * up - 0.03 * toss, hp: 0.07 * down - 0.02 * up - 0.09 * toss, dip: 0.36 * down + 0.08 * up, headP: 0.08 * down - 0.02 * up - 0.1 * toss, headR: -0.05 * up, lookY: -0.35 * down - 0.1 * up + 0.25 * toss, tailS: 0.5 * inOut, tailF: 0.35 * sin(u * 7) * inOut, flop: c.pup ? 0.25 * toss : 0, smile: 0.6 * inOut, mouth: 0.15 * up + 0.5 * toss });
   }
+  if (a === 'stop' && c.small && c.rim) { // one paw over the rim of the tub, and it stays on the floating coconut
+    const k = inOut, w = sin(u * 2.2); return add(posture({ ...c, posture: 'stand' }), { rim: k, frz: (0.9 + 0.006 * w) * k * k, fry: (0.5 + 0.012 * w + 0.22 * sin(Math.PI * clamp(u / 0.4, 0, 1))) * k, hp: 0.02 * k, dip: 0.02 * k, headY: k, lookY: -0.15 * k, tailS: 0.5 * k, tailF: 0.4 * sin(u * 4) * k, smile: 0.7 * k });
+  }
   if (a === 'stop' && c.small) { // both front paws out, low, to hold the ball
     const k = inOut, hop = sin(Math.PI * clamp(u / 0.35, 0, 1)); return add(posture({ ...c, posture: 'stand' }), { flz: 0.44 * k, frz: 0.36 * k, fly: 0.13 * k + 0.1 * hop, fry: 0.11 * k + 0.08 * hop, hy: -0.05 * k, hz: -0.04 * k, hp: 0.12 * k - 0.1 * hop, dip: 0.2 * k, headP: 0.02 * k, lookY: -0.3 * k, tailS: 0.6 * k, tailF: 0.6 * sin(u * 9) * k, flop: c.pup ? 0.35 * hop : 0, smile: 0.7 * k, mouth: 0.4 * k });
   }
@@ -219,6 +267,9 @@ export function act(a: ActionKey, c: Ctx): Pose {
   if (a === 'drip') { // a raindrop lands on the nose: she squints at it, blinks twice and laughs
     const hit = 0.5, v = u - hit, k = smooth(v / 0.12) * smooth((dur - u) / 0.3), blink = smooth(v / 0.05) * (1 - smooth((v - 0.12) / 0.1)) + smooth((v - 0.55) / 0.06) * (1 - smooth((v - 0.66) / 0.1)) + smooth((v - 0.95) / 0.06) * (1 - smooth((v - 1.06) / 0.1)); const o = posture(c);
     return add(o, { drop: u < hit ? smooth(u / hit) ** 1 * (u / hit) : 1 + clamp(v / 0.45, 0, 1), headP: -0.07 * smooth(u / 0.4) * (1 - k) + 0.06 * Math.exp(-max(0, v) * 6) * k, headR: 0.05 * k * sin(v * 5), hy: -0.02 * Math.exp(-max(0, v) * 8) * k, lid: blink - 0.15 * k * (1 - blink), brow: 0.3 * k, lookY: -0.35 * k * (1 - smooth((v - 0.9) / 0.3)), squint: 0.3 * blink, mouth: 0.35 * k * (1 - smooth((v - 0.8) / 0.3)), mRound: k * (1 - smooth((v - 0.8) / 0.3)), earP: 0.2 * Math.exp(-max(0, v) * 4) * k, smile: 0.5 * smooth((v - 0.9) / 0.3) });
+  }
+  if (a === 'shove' && c.small) { // walks with the head low, the nose against something, and leans into it
+    const k = smooth(u / 0.25) * smooth((dur - u) / 0.25), w = act('walk', c), step = sin(c.dist * 7); return add(w, { dip: 0.95 * k, hp: 0.1 * k, headP: (0.12 + 0.03 * step) * k, arch: 0.08 * k, lookY: -0.4 * k, tailS: 0.5 * k, tailF: 0.4 * sin(u * 11) * k, smile: 0.4 * k, flop: c.pup ? (0.2 + 0.06 * step) * k : 0 });
   }
   if (a === 'tiptoe' && c.small) { // slow high steps, each paw set down with care, the head low and the ears up
     const cycle = 0.62, st = 0.6, ph = c.dist / cycle, w = TAU * ph, off: Record<Foot, number> = { bl: 0, fl: 0.78, br: 0.5, fr: 0.28 };
@@ -383,12 +434,12 @@ const MOOD: Record<Mood, Partial<Pose>> = {
   happy: { smile: 0.4, lid: 0.03 }, calm: { smile: -0.2 }, cheeky: { smile: 0.45, brow: -0.35, lid: 0.24, squint: 0.35, headR: 0.09 },
   sad: { smile: -1.35, lid: 0.14, brow: 0.9, earP: 0.6, headP: 0.12, tailP: -0.3 }, surprised: { lid: -0.25, smile: -0.35, earP: -0.2 }, puzzled: { smile: -0.75, brow: 0.6, lid: -0.12, headR: 0.13 }, sleepy: { brow: 0.3, lid: 0.5, smile: -0.2, headP: 0.1, earP: 0.25 },
 };
-export function finish(p: Pose, mood: Mood | undefined, t: number, seed: number): Pose {
+export function finish(p: Pose, mood: Mood | undefined, t: number, seed: number, stares = false): Pose {
   const r = mood ? add(p, MOOD[mood]) : { ...p } as Pose;
   // blinking, at uneven but repeatable moments
   const slot = 3.1, n = floor((t + seed) / slot), at = 0.4 + 2.2 * (abs(sin(n * 91.7 + seed * 13)) % 1), x = (t + seed) - n * slot - at;
   const blink = max(0, 1 - abs(x - 0.08) / 0.08) * clamp((t - 0.3) / 0.2, 0, 1); // the opening picture has open eyes
-  r.lid = min(1, lerp(r.lid, 1, smooth(blink * 1.4)));
+  if (!stares) r.lid = min(1, lerp(r.lid, 1, smooth(blink * 1.4)));
   // now and then one ear twitches or the tip of the tail flicks (drawn characters)
   const flick = (every: number, k: number, long: number) => { const m = floor((t + seed * k) / every), y = (t + seed * k) - m * every - (every - long) * (abs(sin(m * 57.3 + seed * k)) % 1); return y > 0 && y < long ? [sin((y / long) * Math.PI) * sin((y / long) * TAU * 1.5 + 0.6), m] : [0, m]; };
   const [e, side] = flick(2.3, 1.7, 0.36), [f] = flick(1.9, 2.9, 0.9); if (side % 2) r.earL += e; else r.earR += e; r.tailF += 0.45 * f;

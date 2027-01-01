@@ -1,5 +1,7 @@
 // Project + time -> everything needed to draw that instant. No state is kept, so
 // playing, jumping to a time and exporting always give the same picture.
+import { creeps, holeNear, pops } from './hollow';
+import { nutNear, onNut } from './float';
 import { ACTIONS, ANGLES, SETS, isOn } from '../../shared/catalog.mjs';
 import { act, finish, leaps, type Ctx } from './actions';
 import { DESIGNS } from './cast';
@@ -13,7 +15,10 @@ import { bodyAt, dist, PERFORM, progress, spotAt, turn, walked } from './places'
 import { mouthOf, voiced } from './visemes';
 import { climbTime, mangoAt, picOf } from './orchard';
 import { LOOKS, lifeSpot } from './life';
+import { dipsInto, drawsAt } from './water';
 import { SHINES, shinyOf } from './shine';
+import { nosePaint, pawPaint } from './paint';
+import { seatNear } from './sets/seat';
 import { PONDS, pondSpot } from './fish';
 import { shadowSpot } from './light';
 import { boatAt, RIVER } from './river';
@@ -26,9 +31,9 @@ export interface CameraState { pos: [number, number, number]; look: [number, num
 export type Loudness = (char: string, t: number) => number | null; // null: no sound is driving this mouth
 
 /** What the drawn friends do side-on. */
-const SIDE = new Set<ActionKey>(['walk', 'run', 'trot', 'jump', 'pounce', 'sniff', 'play', 'bounce', 'slide', 'chase', 'hop', 'belly', 'tiptoe']);
+const SIDE = new Set<ActionKey>(['walk', 'run', 'trot', 'jump', 'pounce', 'sniff', 'play', 'bounce', 'slide', 'chase', 'hop', 'belly', 'tiptoe', 'shove']);
 /** Actions in which somebody speaks the words of the subtitle. */
-const SPEAKS = new Set<ActionKey>(['talk', 'sing', 'whisper', 'shy', 'pep']);
+const SPEAKS = new Set<ActionKey>(['talk', 'sing', 'whisper', 'shy', 'pep', 'shrug']);
 export interface Speech { text: string; u: number; dur: number }
 /** The words this friend is saying now: those of a subtitle that runs while they talk or sing, or that starts together with something else they do when nobody is talking. */
 export function speechOf(a: Actor, scene: Scene, cues: Cue[], local: number, absolute: number): Speech | undefined {
@@ -75,17 +80,26 @@ export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: numbe
   const { s, i, g, x, y, z, heading, climb } = bodyAt(a, scene, t), design = DESIGNS[a.char], drawn = design.plan === 'flat' || design.plan === 'upright', seed = hash(a.id + a.char), set = scene.set;
   const raw = (n: number): Pose => {
     const q = s[n], len = dist(q.from, q.to), u = t - q.start, dur = isFinite(q.end) ? q.end - q.start : 1e6;
-    const c: Ctx = { u: n < i ? Math.min(u, dur) : u, dur, t: absolute, dist: walked(q, progress(q, t)) / design.scale, seed, posture: q.posture, plan: design.plan, small: CUBS.has(design.key), pup: design.key === 'mittu', chick: design.key === 'kunju', crow: design.key === 'kakkachan', squirrel: design.key === 'chikku', mum: MUMS.has(design.key) ? design.key as 'malu' | 'july' : undefined, left: (design.key === 'kunju' || design.key === 'kakkachan' || design.key === 'chikku') && Math.sin(bodyAt(a, scene, q.start + 0.36).heading) < -0.15, side: drawn && q.action === 'idle' && n > 0 && SIDE.has(s[n - 1].action) && isFinite(q.end) && q.end - q.start < 0.9 && SIDE.has(s[n + 1]?.action) };
+    const c: Ctx = { u: n < i ? Math.min(u, dur) : u, dur, t: absolute, dist: walked(q, progress(q, t)) / design.scale, seed, posture: q.posture, plan: design.plan, small: CUBS.has(design.key), pup: design.key === 'mittu', chick: design.key === 'kunju', crow: design.key === 'kakkachan', squirrel: design.key === 'chikku', mum: MUMS.has(design.key) ? design.key as 'malu' | 'july' : undefined, left: (design.key === 'kunju' || design.key === 'kakkachan' || design.key === 'chikku' || q.action === 'listen') && Math.sin(bodyAt(a, scene, q.start + 0.36).heading) < -0.15, side: drawn && q.action === 'idle' && n > 0 && SIDE.has(s[n - 1].action) && isFinite(q.end) && q.end - q.start < 0.9 && SIDE.has(s[n + 1]?.action) };
     c.go = len > 0.02; if (q.clip && (q.action === 'blow' || q.action === 'wand')) { Object.assign(c, wandClip(scene, q.clip)); c.dip = q.clip.dip; }
-    if (q.action === 'guide' || q.action === 'pickup') c.begun = q.clip?.held; if (q.action === 'tap') c.low = q.clip?.low; if (q.action === 'clear') c.stuck = q.clip?.stuck; if (q.action === 'point') { c.begun = q.clip?.up; c.low = q.clip?.low; }
+    if (q.action === 'guide' || q.action === 'pickup' || q.action === 'letgo' || q.action === 'inpot' || q.action === 'count' || q.action === 'yawn' || q.action === 'shut') c.begun = q.clip?.held; if (q.action === 'yawn') { c.low = q.clip?.awake; c.stuck = q.clip?.stuck; } if (q.action === 'shut') c.low = q.clip?.low; if (q.action === 'peck') c.begun = q.clip?.up; if (q.action === 'letgo' || q.action === 'spin') c.dip = q.clip?.dip; if (q.action === 'tap' || q.action === 'press' || q.action === 'listen' || q.action === 'count') c.low = q.clip?.low; if (q.action === 'aside') c.low = seatNear(scene, q.from.x, q.from.z); if (q.action === 'clear') c.stuck = q.clip?.stuck; if (q.action === 'point') { c.begun = q.clip?.up; c.low = q.clip?.low; }
     if (q.action === 'stop' && design.key === 'chikku') { const b = ballAt(scene, t), p = bodyAt(a, scene, q.start + 0.36); c.toward = !b || Math.sin(p.heading) * (b.x - p.x) > 0; }
+    if ((q.action === 'stop' || q.action === 'tap') && scene.things?.some(o => o.kind === 'coconut')) c.rim = nutNear(scene, q.from, t);
+    if (q.action === 'flap' && a.char === 'kunju' && scene.things?.some(o => o.kind === 'coconut')) c.rim = onNut(scene, q.from, t);
     let act_ = q.action;
     if (act_ === 'tap' && CUBS.has(design.key)) { const m = shinyOf(scene), p = q.from; if (m && Math.hypot(m.x - p.x, m.z - p.z) < 1.9) { act_ = 'point'; c.low = true; } } // the paw goes down to the shiny metal
     if (act_ === 'play') { const mate = scene.actors.find(o => o.id === q.clip?.face); if (mate) { const p = bodyAt(mate, scene, t), wide = Math.abs(p.x - x); c.gap = (wide > 0.5 ? wide : Math.hypot(p.x - x, p.z - z)) / design.scale; } }
-    if ((act_ === 'walk' || act_ === 'run' || act_ === 'trot' || act_ === 'bounce' || act_ === 'slide' || act_ === 'chase' || act_ === 'hop' || act_ === 'belly' || act_ === 'tiptoe') && len < 0.02) { c.dist = (u * (ACTIONS as any)[act_].speed * (PACE[design.key]?.[act_] ?? 1)) / design.scale; } // marching on the spot
+    if ((act_ === 'walk' || act_ === 'run' || act_ === 'trot' || act_ === 'bounce' || act_ === 'slide' || act_ === 'chase' || act_ === 'hop' || act_ === 'belly' || act_ === 'tiptoe' || act_ === 'shove') && len < 0.02) { c.dist = (u * (ACTIONS as any)[act_].speed * (PACE[design.key]?.[act_] ?? 1)) / design.scale; } // marching on the spot
     if (act_ === 'climb') { if (climb && n === i) { c.dist = climb.dist / design.scale; c.part = climb.part; } else act_ = 'idle'; }
     if (n < i && leaps(act_)) act_ = 'idle';
-    return finish(act(act_, c), q.clip?.mood, absolute, seed);
+    const p = finish(act(act_, c), q.clip?.mood, absolute, seed, act_ === 'peer'); if (q.clip?.hush) { p.mouth = 0; p.mRound = 0; }
+    if ((act_ === 'draw' || (act_ === 'press' && c.low)) && CUBS.has(design.key)) { // the paw is where the wet line grows, or in the water of the shell
+      const b = { x, z, dir: Math.sin(heading) < 0 ? -1 : 1 }, home = design.key === 'mittu' ? 0.2 : 0.22, s = design.scale;
+      if (act_ === 'draw') { const r = drawsAt(scene, t, b); if (r) { const k = smooth(u / 0.3) * smooth((dur - u) / 0.3), o = r.ahead / s - home; p.frz = clamp(o, -0.25, 1) * k; p.fry = (r.up / s) * k + 0.14 * k * (1 - k) * 4; p.reach = k; p.hz += clamp(o - 0.35, 0, 0.5) * 0.35 * k; p.hp += 0.1 * clamp(-r.up * 4, 0, 1) * k; } }
+      else { const r = dipsInto(scene, b); if (r) { const away = dur - u, high = smooth(u / 0.18) * smooth(away / 0.18), k = smooth((u - 0.04) / 0.3) * smooth((away - 0.04) / 0.3), down = smooth((u - 0.28) / 0.2) * smooth((away - 0.28) / 0.2), o = r.ahead / s - home; p.frz = clamp(o, 0, 1.1) * k; p.fry = lerp(r.up / s + 0.3, r.up / s - 0.08, down) * high; p.reach = k; p.hz += clamp(o - 0.35, 0, 0.5) * 0.35 * k; p.hp += 0.06 * k; } }
+    }
+    if (q.clip?.glee) { const k = Math.min(1, u / 0.25), h = Math.abs(Math.sin(absolute * 9.7 + seed)); p.mouth = (0.55 + 0.35 * h) * k; p.lid = Math.max(p.lid, 0.85 * k); p.squint = k; p.smile = Math.max(p.smile, 0.8); p.headP -= 0.06 * h * k; }
+    return p;
   };
   const full = (n: number): Pose => {
     const u = t - s[n].start, fade = leaps(s[n].action) ? 0.12 : s[n].posture !== (s[n - 1]?.posture ?? s[n].posture) ? 0.5 : 0.28;
@@ -107,7 +121,7 @@ export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: numbe
   else if (g.clip?.face === 'sky') target = { x: x + 0.9 * Math.sign(Math.sin(heading) || 1), y: y + 3.2, z: z + 1.6 };
   else if (g.clip?.face === 'ball' || g.clip?.face === 'bubble') { const q = g.clip.face === 'ball' ? ballAt(scene, t) : bubbleAt(scene, t) ?? bubbleAt(scene, t - 0.7); if (q) target = { x: q.x, y: q.y, z: q.z + 0.4 }; }
   else if (busy) { target = lookAt(busy); if (target) target = { ...target, z: Math.max(target.z, z + 0.4 * Math.abs(target.x - x)) }; } // a friend further back is watched from the side, so the face stays in the picture
-  else if (PERFORM.has(act0) || act0 === 'idle' || act0 === 'sit' || act0 === 'talk' || act0 === 'pep' || act0 === 'stand' || act0 === 'splash') target = { x: x * 0.5, y: 1.1 + y, z: z + 7 };
+  else if (PERFORM.has(act0) || act0 === 'idle' || act0 === 'sit' || act0 === 'talk' || act0 === 'pep' || act0 === 'stand' || act0 === 'splash' || act0 === 'ride') target = { x: x * 0.5, y: 1.1 + y, z: z + 7 };
   if (target && act0 !== 'look') {
     const blend = g.clip?.face === 'shadow' && g.start < 0.05 ? 1 : smooth((t - g.start) / 0.4), hy = y + design.headMid * design.scale, d = Math.hypot(target.x - x, target.z - z);
     let yaw = turn(0, Math.atan2(target.x - x, target.z - z) - heading, 1);
@@ -115,20 +129,22 @@ export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: numbe
     yaw = clamp(yaw, -1.15, 1.15) * behind * blend;
     const open = Math.abs(heading) < 1.3 ? clamp(heading + yaw, -1.2, 1.2) - heading : yaw; // the eyes may look back, the face stays visible
     pose.headY += open * 0.8; pose.lookX += clamp(yaw * 0.28, -0.35, 0.35);
-    const pitch = clamp(-Math.atan2(target.y - hy, Math.max(d, 0.4)), g.clip?.face === 'sky' ? -0.95 : ['mango', 'bubble', ...LOOKS].includes(g.clip?.face ?? '') ? -0.7 : -0.45, g.clip?.face === 'shadow' || SHINES.includes(g.clip?.face ?? '') ? 0.8 : 0.45) * blend;
+    const pitch = clamp(-Math.atan2(target.y - hy, Math.max(d, 0.4)), g.clip?.face === 'sky' ? (g.posture === 'sit' && CUBS.has(design.key) ? -0.28 : -0.95) : ['mango', 'bubble', ...LOOKS].includes(g.clip?.face ?? '') ? -0.7 : -0.45, g.clip?.face === 'shadow' || SHINES.includes(g.clip?.face ?? '') ? 0.8 : 0.45) * blend;
     pose.headP += pitch * (g.clip?.face === 'shadow' || (g.clip?.face === 'sky' && design.key === 'mittu') ? 1.0 : 0.7); pose.lookY += g.clip?.face === 'sky' ? 0.6 * blend : g.clip?.face === 'shadow' ? -0.9 * blend : SHINES.includes(g.clip?.face ?? '') ? -0.7 * blend : clamp(-pitch * 0.4, -0.25, 0.25);
     if ((g.clip?.face === 'shadow' || SHINES.includes(g.clip?.face ?? '')) && CUBS.has(design.key)) { pose.dip += 0.42 * blend; pose.lid += 0.3 * blend; } // the kitten and the puppy lower the whole head to it
   }
   const l = loud?.(a.char, absolute);
-  if (l != null && act0 !== 'sleep') { pose.mouth = act0 === 'sing' || act0 === 'talk' || act0 === 'pep' || act0 === 'point' ? l : Math.max(l, pose.mouth * 0.3); }
-  else if (act0 === 'point' && !speech) pose.mouth = 0; else if (loud && others.some(o => [-0.15, 0, 0.15].some(d => loud(o.char, absolute + d) != null))) pose.mouth *= 0.08; // while somebody else has the word, also between two syllables, only the speaker's mouth moves
-  if ((CUBS.has(design.key) || MUMS.has(design.key) || design.key === 'kunju' || design.key === 'kakkachan' || design.key === 'chikku') && act0 !== 'sleep') { // the mouth takes the shapes of the sounds
+  if (l != null && act0 !== 'sleep' && act0 !== 'yawn') { pose.mouth = act0 === 'sing' || act0 === 'talk' || act0 === 'pep' || act0 === 'shrug' || act0 === 'point' ? l : Math.max(l, pose.mouth * 0.3); }
+  else if (act0 === 'point' && !speech) pose.mouth = 0; else if (act0 !== 'puffair' && act0 !== 'yawn' && loud && others.some(o => [-0.15, 0, 0.15].some(d => loud(o.char, absolute + d) != null))) pose.mouth *= 0.08; // while somebody else has the word, also between two syllables, only the speaker's mouth moves
+  if ((CUBS.has(design.key) || MUMS.has(design.key) || design.key === 'kunju' || design.key === 'kakkachan' || design.key === 'chikku') && act0 !== 'sleep' && act0 !== 'yawn') { // the mouth takes the shapes of the sounds
     const says = SPEAKS.has(act0) && act0 !== 'shy' && t - g.start < (isFinite(g.end) ? g.end - g.start : 1e6), here = speech ?? (says || (l ?? 0) > 0.04 ? { text: '', u: t - g.start, dur: isFinite(g.end) ? g.end - g.start : 1e6 } : undefined);
     if (here && (l == null ? speech || (says && !(loud && others.some(o => loud(o.char, absolute) != null))) : true) && !(act0 === 'blow' && (l ?? 0) < 0.04 && !speech)) { let m = mouthOf(here.text, here.u, here.dur, act0 === 'sing' ? 1.7 : 1, l != null); if (l != null) m = voiced(m, l); if ((act0 === 'cheer' || act0 === 'wave') && (l ?? 0) > 0.04) m = { ...m, open: Math.max(m.open, clamp(0.35 + 1.2 * l!, 0, 0.95)) }; const small = act0 === 'whisper' ? 0.6 : act0 === 'shy' ? 0.7 : 1; pose.mouth = m.open * small; pose.mRound = m.round; pose.mWide = m.wide; pose.mTeeth = m.teeth; pose.mTongue = m.tongue; }
   }
-  if (act0 === 'spin' && (design.key === 'mittu' || MUMS.has(design.key))) Object.assign(pose, (design.key === 'malu' ? spunMalu : spun)(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'kunju') Object.assign(pose, spunChick(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'chikku') Object.assign(pose, spunChikku(t - g.start, g.end - g.start)); else pose.spin = pose.turns = pose.curl = pose.rise = 0; // never blended, or the turns would run backwards
+  if (act0 === 'spin' && (design.key === 'mittu' || MUMS.has(design.key))) Object.assign(pose, (design.key === 'malu' ? spunMalu : spun)(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'kunju') Object.assign(pose, spunChick(t - g.start, g.end - g.start)); else if (act0 === 'spin' && design.key === 'chikku') Object.assign(pose, spunChikku(t - g.start, g.end - g.start, g.clip?.dip)); else pose.spin = pose.turns = pose.curl = pose.rise = 0; // never blended, or the turns would run backwards
   if (act0 === 'wand' || act0 === 'blow') { const q = wandClip(scene, g.clip!), w = wandAt(g.clip!, t - g.clip!.start, g.clip!.duration, q.begun, q.open); pose.wand = w.hold; pose.wandA = clamp(w.up, 0, 1); } else pose.wand = 0; // the wand is in the paw or in the bottle, never half
-  pose.wall = climb?.wall ?? 0; pose.food = scene.set === 'mango' ? 1 : 0;
+  pose.paint = pawPaint(a, t); pose.dab = nosePaint(a, t); pose.wall = climb?.wall ?? 0; pose.food = scene.set === 'mango' ? 1 : 0;
+  const hole = act0 === 'inpot' || act0 === 'popout' ? holeNear(scene, x, z) : undefined, q = hole && (act0 === 'inpot' ? creeps(t - g.start, Boolean(g.clip?.held), Boolean(g.clip?.low), absolute, hole, x) : pops(t - g.start, hole, x)), sc = design.scale;
+  if (hole && q) Object.assign(pose, { pot: q.cut + 1, potK: q.k, potX: q.dx / sc, potY: q.dy / sc, potTail: q.tail ? 1 : act0 === 'popout' ? 0.25 : 0, potDark: q.dark, holeX: (hole.x - x) / sc, holeY: hole.y / sc, holeA: hole.rx / sc, holeB: hole.ry / sc }); else pose.pot = pose.potTail = 0;
   pose.mouth = clamp(pose.mouth, 0, 1);
   return { x, y, z, heading, pose, still: g.from === g.to };
 }
@@ -136,7 +152,7 @@ export function evaluateActor(a: Actor, scene: Scene, t: number, absolute: numbe
 // ---------------------------------------------------------------------- cameras
 export const FOV = 30;
 export const shotAt = (scene: Scene, t: number) => { let r: Shot | undefined; for (const s of [...scene.shots].sort((a, b) => a.start - b.start)) if (s.start <= t + 1e-6 || !r) r = s; return r; };
-const WIDE: Record<SetKey, { look: [number, number, number]; r: number }> = { meadow: { look: [0, 1.15, 0], r: 3.1 }, treehouse: { look: [0, 1.45, 0], r: 2.9 }, room: { look: [0, 1.05, 0], r: 2.05 }, garden: { look: [0, 1.3, 0], r: 2.7 }, mango: { look: [-0.28, 3.09, 0], r: 4.72 }, river: { look: [-0.9, 1.34, 0], r: 5.9 }, path: { look: [0, 1.55, 0], r: 4.4 }, shore: { look: [0, 2.6, 0], r: 4.3 }, underwater: { look: [0, 2.2, 0], r: 3.4 }, oldtree: { look: [0.4, 2.3, 0], r: 4.4 } };
+const WIDE: Record<SetKey, { look: [number, number, number]; r: number }> = { meadow: { look: [0, 1.15, 0], r: 3.1 }, treehouse: { look: [0, 1.45, 0], r: 2.9 }, room: { look: [0, 1.05, 0], r: 2.05 }, garden: { look: [0, 1.3, 0], r: 2.7 }, mango: { look: [-0.28, 3.09, 0], r: 4.72 }, river: { look: [-0.9, 1.34, 0], r: 5.9 }, path: { look: [0, 1.55, 0], r: 4.4 }, shore: { look: [0, 2.6, 0], r: 4.3 }, underwater: { look: [0, 2.2, 0], r: 3.4 }, rocks: { look: [0.8, 1.7, 0], r: 5 }, oldtree: { look: [0.4, 2.3, 0], r: 4.4 } };
 
 /** Turns the camera just enough that no friend stands in front of the one being filmed. The same for the whole shot, so it never swings. */
 function clearAngle(scene: Scene, me: Actor, az: number, D: number, times: number[], circling: boolean) {
@@ -251,5 +267,5 @@ export function sceneAt(p: Project, t: number): { scene: Scene; index: number; l
 /** 0 = clear picture, 1 = fully dark. */
 export function fadeAt(p: Project, t: number) {
   const { scene, index, local } = sceneAt(p, t), next = p.scenes[index + 1], F = 0.35;
-  return Math.max(scene.fade ? 1 - smooth(local / F) : 0, next?.fade ? 1 - smooth((scene.duration - local) / F) : 0);
+  return Math.max(scene.fade ? 1 - smooth(local / F) : 0, next?.fade ? 1 - smooth((scene.duration - local) / F) : 0, scene.fadeOut ? smooth((local - scene.duration + scene.fadeOut) / scene.fadeOut) : 0); // fadeOut: the film goes dark at its end
 }

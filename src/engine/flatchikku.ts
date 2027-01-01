@@ -10,9 +10,10 @@
 // rush streaming out behind, wrap laid round the body, fluff bushed up, tailF a flick; flop, flopS: the ends of the scarf, a moment late.
 import type { Pose } from './pose';
 import { clamp, lerp, smooth } from './types';
-import { GROUND, INK, K, MIDDLE, SKINS, area, bend, dress, ink, trace, type P, type Pen } from './flatpen';
+import { GROUND, INK, K, MIDDLE, SKINS, area, bend, dress, ink, reachOut, trace, type P, type Pen } from './flatpen';
 import { at, finer, flat, hockOf, mixV, onSkin, plus, slice, turned, unit, type Mat, type Slice, type V3 } from './flatchick';
 import { boxBack, boxFront, rope, wool } from './flatprops';
+import { dab, hueOf } from './paint';
 
 const { sin, cos, abs, max, min, hypot, atan2, sign, PI } = Math, DEG = PI / 180;
 export const D = 2.5, U = K / D, LW = 5.6; // D: dots of the page for one of the sheet; U: sheet dots in one body-length
@@ -116,14 +117,14 @@ function eye(c: Pen, o: Pose, s: number, k: number) { // s: 1 Chikku's left eye;
 function face(c: Pen, o: Pose, m: Mat, h: V3, inHead: Path2D, front: boolean) {
   const q = (x: number, y: number, z: number): P => flat(at(m, h, [x, y, z])), glad = clamp(o.smile, -1, 1), round = clamp(o.mRound, 0, 1), open = clamp(o.mouth, 0, 1), jaw = smooth(open * 1.15) * lerp(1, 0.86, round), w = lerp(54, 21, round) * (1 + 0.1 * clamp(o.mWide, 0, 1)) * (1 - 0.14 * max(0, -glad)), cy = -63 + 5 * max(0, glad) * (1 - round) - 25 * max(0, -glad) - 5 * round, cz = lerp(88, 128, round);
   const lip = [q(-w, cy, cz), q(-w * 0.78, -74 - 2 * round, lerp(116, 138, round)), q(-w * 0.42, -82, 138), q(0, -77, 149), q(w * 0.42, -82, 138), q(w * 0.78, -74 - 2 * round, lerp(116, 138, round)), q(w, cy, cz)] as P[];
-  const drop = lerp(4, 51, jaw), y0 = -78 - drop, chin = [q(w * 0.94, lerp(cy, y0, 0.3), lerp(cz, 108, 0.3)), q(w * 0.7, lerp(cy, y0, 0.72), 108), q(w * 0.36, y0 + 3, 110), q(0, y0, 111), q(-w * 0.36, y0 + 3, 110), q(-w * 0.7, lerp(cy, y0, 0.72), 108), q(-w * 0.94, lerp(cy, y0, 0.3), lerp(cz, 108, 0.3))] as P[];
+  const drop = lerp(4, 51 + 34 * clamp(o.gape, 0, 1), jaw), y0 = -78 - drop, chin = [q(w * 0.94, lerp(cy, y0, 0.3), lerp(cz, 108, 0.3)), q(w * 0.7, lerp(cy, y0, 0.72), 108), q(w * 0.36, y0 + 3, 110), q(0, y0, 111), q(-w * 0.36, y0 + 3, 110), q(-w * 0.7, lerp(cy, y0, 0.72), 108), q(-w * 0.94, lerp(cy, y0, 0.3), lerp(cz, 108, 0.3))] as P[];
   const hole = [...lip.map((p, i) => (i % 3 === 0 ? [p[0], p[1], 1] : p) as P), ...chin], mouth = new Path2D(), show = clamp(o.mTeeth, 0, 1), sy = m.Z[2]; void hole; for (const h of [[...lip.slice(0, 4), ...chin.slice(3)], [...lip.slice(3), ...chin.slice(0, 4)]]) poly(mouth, points2(h.map((p, i) => (i === 0 || i === 3 ? sharp(p) : p))));
   if (jaw > 0.02) {
     c.save(); c.clip(inHead); c.fillStyle = 'rgb(116,52,39)'; c.fill(mouth); c.clip(mouth); const t = q(0, y0 + 7 + 16 * o.mTongue, 104), k = hypot(m.X[0], 0.6 * m.X[2]); c.beginPath(); c.ellipse(t[0], t[1] + 4 - 14 * o.mTongue * jaw, w * 0.56 * k + 6, lerp(12, 21, jaw), 0, 0, 7); c.fillStyle = 'rgb(214,122,104)'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
     if (show > 0.05 && o.mTongue < 0.5) { c.lineWidth = 17 * show; c.strokeStyle = '#fdfcf8'; c.beginPath(); trace(c, lip.slice(1, 6)); c.stroke(); c.lineWidth = 12 * show; c.beginPath(); trace(c, chin.slice(1, 6)); c.stroke(); } c.restore();
     c.save(); c.clip(inHead); c.strokeStyle = INK; c.lineWidth = LW * 0.86; c.beginPath(); trace(c, [lip[6], ...chin, lip[0]]); c.stroke(); c.restore();
   }
-  const teeth = clamp(max(jaw * 5, show * 2, o.puff * 0), 0, 1) * lerp(1, 0.72, round); // two front teeth, always at the same place under the lip
+  const teeth = clamp(max(jaw * 5, show * 2, o.puff * 0), 0, 1) * lerp(1, 0.72, round) * (1 - clamp(o.puff, 0, 1) * round); // two front teeth (hidden while the squirrel blows), always at the same place under the lip
   if (teeth > 0.05) for (const s of [1, -1]) { const y1 = -78, y2 = -79 - 25 * teeth, box = hull([q(0, y1, 148), q(s * 18, y1, 143), q(s * 17, y2, 141), q(s * 1.5, y2, 146), q(s * 17, y1, 124), q(s * 15, y2, 129), q(0, y1, 126), q(s * 1.5, y2, 130)]), e = new Path2D(); poly(e, box); c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = LW * 0.8; c.stroke(e); c.fillStyle = '#fefefb'; c.fill(e); }
   if (front || abs(sy) < 0.3) {
     // the lip over the teeth
@@ -216,7 +217,9 @@ export function drawChikku(c: Pen, o: Pose, t: number, view: number, butterfly?:
     } }
   const cat = (k: number, a: number, b: number, e: number, d: number) => 0.5 * (2 * b + (e - a) * k + (2 * a - 5 * b + 4 * e - d) * k * k + (3 * b - a - 3 * e + d) * k ** 3), step = 4, last = (chain.length - 1) * step;
   const links = Array.from({ length: last + 1 }, (_, n) => { const i = min(chain.length - 2, Math.floor(n / step)), k = n / step - i, q = [chain[max(0, i - 1)], chain[i], chain[i + 1], chain[min(chain.length - 1, i + 2)]], v = (w: 'X' | 'Y' | 'Z') => unit(mixV(q[1].m[w], q[2].m[w], k)); return { p: [0, 1, 2].map(j => cat(k, q[0].p[j], q[1].p[j], q[2].p[j], q[3].p[j])) as V3, r: max(3, cat(k, q[0].r, q[1].r, q[2].r, q[3].r)), m: { X: v('X'), Y: v('Y'), Z: v('Z') } }; });
+  let inTheDark = o.potDark > 0.01 && o.potTail < 0.5; // going into the clay pot: the body first, the tail is drawn last, in the light
   const tail = () => {
+    if ((o.potTail > 0.1 && o.potTail < 0.5) || inTheDark) return; // his head looks out of the pot: the tail is behind him, inside
     const s = skin(links.map(q => ({ o: q.p, m: q.m, w: q.r, f: q.r, b: q.r })), 20), cut = wrapped > 0.35 ? 4 : Math.round(last * 0.62), mids = links.map(q => flat(q.p));
     const on = (n: number, w: number, out: number): P => { const k = clamp(n, 0, last), i = min(last - 1, Math.floor(k)), e = k - i, a = mids[max(0, i - 1)], b = mids[min(last, i + 2)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [lerp(mids[i][0], mids[i + 1][0], e) - ((b[1] - a[1]) / l) * w * out, lerp(mids[i][1], mids[i + 1][1], e) + ((b[0] - a[0]) / l) * w * out]; }, thick = (n: number) => { const k = clamp(n, 0, last), i = min(last - 1, Math.floor(k)); return lerp(links[i].r, links[i + 1].r, k - i); };
     // locks of hair that stand out along the edge and point to the tip
@@ -260,8 +263,8 @@ export function drawChikku(c: Pen, o: Pose, t: number, view: number, butterfly?:
     return { sh, elbow, hnd, dir, open, s, near: at(chestM, [0, 0, 0], [s, 0, 0])[2], over: hnd[1] > neck[1] + (o.nut > 0.02 ? -40 : 6) && hnd[2] > neck[2] + (o.nut > 0.02 ? -70 : 30), ahead: (hnd[2] + elbow[2]) / 2 - mid[2] };
   });
   const armShape = (a: (typeof arms)[number]) => { const W = quad > 0.5 ? low(a.hnd) : flat(a.hnd), E_ = flat(a.elbow), S_ = flat(a.sh), n = 8, l = limb(new Path2D(), Array.from({ length: n + 1 }, (_, i): [P, number] => { const t = i / n, a = mixV2(S_, E_, min(1, t * 2)), b = mixV2(E_, W, max(0, t * 2 - 1)), q = mixV2(mixV2(S_, E_, t), mixV2(E_, W, t), t), k = t < 0.5 ? a : b; return [mixV2(k, q, 0.42), t < 0.5 ? lerp(42, 31, t * 2) : lerp(31, 17, t * 2 - 1)]; })); return { W, E: E_, S: S_, l }; };
-  const drawHand = (a: (typeof arms)[number], W: P, arm?: Path2D) => {
-    const cr = a.dir[0] * (neckP[1] - 20 - W[1]) - a.dir[1] * (neckP[0] - W[0]), inner = quad > 0.5 ? (a.s * way.X[0] >= 0 ? -1 : 1) : cr >= 0 ? 1 : -1, h = hand(W, a.dir, inner, a.open, 1 + 0.32 * clamp(-a.open, 0, 1)), all = [h.palm, ...h.fingers]; for (const p of all) edge(c, p); if (arm) solid(c, arm, FUR, FUR2, [], 6, 7); for (const p of all) solid(c, p, FUR, FUR2, [], 2, 3); c.fillStyle = FUR; c.fill(h.palm); for (const l of h.lines) ink(c, l, 3.4, 0.35, 0.2);
+  const drawHand = (a: (typeof arms)[number], W: P, arm?: Path2D, c_ = c) => {
+    const cr = a.dir[0] * (neckP[1] - 20 - W[1]) - a.dir[1] * (neckP[0] - W[0]), inner = quad > 0.5 ? (a.s * way.X[0] >= 0 ? -1 : 1) : cr >= 0 ? 1 : -1, h = hand(W, a.dir, inner, a.open, 1 + 0.32 * clamp(-a.open, 0, 1)), all = [h.palm, ...h.fingers]; for (const p of all) edge(c_, p); if (arm) solid(c_, arm, FUR, FUR2, [], 6, 7); for (const p of all) solid(c_, p, FUR, FUR2, [], 2, 3); c_.fillStyle = FUR; c_.fill(h.palm); for (const l of h.lines) ink(c_, l, 3.4, 0.35, 0.2);
   };
   const neckP = flat(neck), drawArm = (a: (typeof arms)[number]) => { const { W, S, l } = armShape(a); const ch = flat(spine(0.84)), inw: P = [S[0] + (ch[0] - S[0]) * 0.42, S[1] + (ch[1] - S[1]) * 0.42 - 8]; edge(c, l, a.near > -0.5 ? [[inw, 52]] : []); drawHand(a, W, l); };
 
@@ -319,7 +322,7 @@ export function drawChikku(c: Pen, o: Pose, t: number, view: number, butterfly?:
       if (o.blush > 0.03) for (const sd of [1, -1]) { const z = 52 * DEG * sd, b = slice(HEAD, -52); onSkin(c, headM, at(headM, head, [b[1] * sin(z), -52, b[2] * cos(z)]), z, -0.2, () => { const g = c.createRadialGradient(0, 0, 2, 0, 0, 34); g.addColorStop(0, 'rgba(240,140,110,.5)'); g.addColorStop(1, 'rgba(240,140,110,0)'); c.globalAlpha *= clamp(o.blush, 0, 1); c.fillStyle = g; c.fillRect(-36, -36, 72, 72); }); }
       if (o.tear > 0.05) for (const sd of [1, -1]) { const z = 46 * DEG * sd, b = slice(HEAD, -50), d = (t * 0.7 + (sd > 0 ? 0.4 : 0)) % 1; onSkin(c, headM, at(headM, head, [b[1] * sin(z), -30 - 70 * d, b[2] * cos(z)]), z, -0.2, () => { c.globalAlpha *= clamp(o.tear, 0, 1) * (1 - d * 0.6); area(c, [[0, -21, 1], [12, 4], [0, 16], [-12, 4]], 'rgb(150,206,244)'); }); }
       face(c, o, headM, head, path, front);
-      const n = at(headM, head, [0, -40 + 2.5 * o.wag * sin(t * 26), 158]); if (f[2] > -0.35) { const ns = new Path2D(), nx = max(0.62, abs(headM.X[0])) * 24; const e: P[] = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 2 * PI, y = sin(a); return [n[0] + cos(a) * nx * (y > 0 ? 1 - 0.3 * y : 1), -n[1] + y * (y > 0 ? 17 : 15)] as P; }); poly(ns, e); edge(c, ns, [], LW * 0.8); solid(c, ns, NOSE, 'rgb(128,80,62)', [], 2, 5); c.beginPath(); c.ellipse(n[0] - 5, -n[1] - 7, 9, 4, -0.1, 0, 7); c.fillStyle = 'rgb(206,158,132)'; c.fill(); }
+      const n = at(headM, head, [0, -40 + 2.5 * o.wag * sin(t * 26), 158]); if (f[2] > -0.35) { const ns = new Path2D(), nx = max(0.62, abs(headM.X[0])) * 24; const e: P[] = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 2 * PI, y = sin(a); return [n[0] + cos(a) * nx * (y > 0 ? 1 - 0.3 * y : 1), -n[1] + y * (y > 0 ? 17 : 15)] as P; }); poly(ns, e); edge(c, ns, [], LW * 0.8); solid(c, ns, NOSE, 'rgb(128,80,62)', [], 2, 5); c.beginPath(); c.ellipse(n[0] - 5, -n[1] - 7, 9, 4, -0.1, 0, 7); c.fillStyle = 'rgb(206,158,132)'; c.fill(); const spot = hueOf(o.dab); if (spot) dab(c, n[0] + 1, -n[1] - 4, 8.5, spot); }
     }
     for (const sd of [1, -1]) if (wz(sd) >= 0) whisk(sd);
   };
@@ -328,6 +331,7 @@ export function drawChikku(c: Pen, o: Pose, t: number, view: number, butterfly?:
   if (o.heap > 0.01) { const x = toy * 262, h = clamp(o.heap, 0, 1); c.save(); c.translate(x, drop + 34); c.scale(h * 1.25, h * 1.35); const m = smoothLine([[-92, 6], [-66, -22], [-30, -34], [4, -50], [38, -36], [70, -20], [94, 6], [40, 16], [-40, 16]]); edge(c, m); solid(c, m, 'rgb(150,104,68)', 'rgb(116,78,50)', [], 6, 9); for (const [a, b, r] of [[-48, -8, 6], [-8, -24, 7], [34, -10, 6], [60, 0, 4], [-20, 2, 5]]) { c.beginPath(); c.ellipse(a, b, r * 1.3, r, 0, 0, 7); c.fillStyle = 'rgb(182,136,96)'; c.fill(); } c.restore(); }
   const marked: Marked = { head: flat(head), up: flat(at(headM, head, [0, 176, 0])), side: trail, tail: links.map(q => [flat(q.p), q.r] as [P, number]), hand: arms.map(a => armShape(a)).sort((a, b) => (a.W[0] - b.W[0]) * trail)[0].W, hip: flat(hip), drop }; marks(c, o, t, marked, true);
   const headFirst = head[2] < neck[2] - 70 && head[1] < neck[1] + 60, scarfOver = headM.Z[2] < -0.25, under = scarfOver && quad > 0.5, scarfFirst = () => { if (under) { drawScarf(); drawKnot(); } };
+  if (o.potTail > 0.5) { tail(); c.restore(); return; } // hidden in the clay pot: only the tail looks out
   if (tailBehind) tail(); if (headFirst) { scarfFirst(); drawHead(); }
   if (!knotFront) drawKnot();
   if (!boxed) for (const l of legs) if (l.near <= -0.35) drawLeg(l);
@@ -339,7 +343,9 @@ export function drawChikku(c: Pen, o: Pose, t: number, view: number, butterfly?:
   front(high ? [] : later.filter(a => !a.over)); if (o.rope > 0.01) { const [a, b] = [...arms].sort((x, y) => (x.hnd[0] - y.hnd[0]) * toy * -1).map(x => armShape(x).W); c.save(); c.translate(a[0], a[1]); c.scale(-toy * 2.6, 2.6); rope(c, [0, 0], [((b[0] - a[0]) * -toy) / 2.6, (b[1] - a[1]) / 2.6], clamp(o.rope, 0, 1), o.taut); c.restore(); for (const x of later) drawHand(x, armShape(x).W); }
   if (!scarfOver) drawScarf(); if (knotFront && !scarfOver) drawKnot(); if (!headFirst) { scarfFirst(); drawHead(); } if (scarfOver && !under) { drawScarf(); if (knotFront) drawKnot(); }
   if (high) front(later); else for (const a of arms) if (a.over) drawArm(a);
+  if (o.rim > 0.74) reachOut(c, 1e4, p => { p.lineJoin = p.lineCap = 'round'; const a = arms[0], { W, l } = armShape(a); edge(p, l); drawHand(a, W, l, p); });
   if (wrapped > 0.35) tail();
+  if (inTheDark) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(62,28,21,${clamp(o.potDark, 0, 1)})`; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); inTheDark = false; tail(); }
   if (boxed) c.restore(); if (o.box > 0.01) { things(() => boxFront(c, clamp(o.box, 0, 1)), 0, 2.75, 190); block(c, toy * -330, drop + 14, clamp(o.box, 0, 1)); }
   if (o.yarn > 0.01) things(() => wool(c, 0, (-o.yarnX * U) / 70, clamp(o.yarn, 0, 1)), o.yarnX * U, 2.8, 0);
   marks(c, o, t, marked, false);

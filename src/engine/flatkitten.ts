@@ -2,10 +2,11 @@
 // She looks left. All numbers are picture dots of that drawing: her soles stand on y = 349.
 import type { Pose } from './pose';
 import { clamp, lerp, smooth } from './types';
-import { INK, FUR, LIGHT, STRIPE, WHITE, SHADE, SKIN, GROUND, MIDDLE, trace, area, points, ink, inside, along, dim, type P, type Pen } from './flatpen';
+import { INK, FUR, LIGHT, STRIPE, WHITE, SHADE, SKIN, GROUND, MIDDLE, trace, area, points, ink, inside, along, dim, reachOut, type P, type Pen } from './flatpen';
 import { joint, tube, type SideTools } from './flatside';
 import { drawWand, WAND } from './sets/toys';
 import { drawStone } from './sets/pond';
+import { DEEPS, hueOf, PAINTS } from './paint';
 import { boxBack, boxFront, rope, skid, wag, wool, CARD, RIM } from './flatprops';
 
 type V = [number, number];
@@ -24,7 +25,7 @@ const PINK = 'rgb(238,150,146)';
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1]], turn = (p: V | P, a: number): V => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
 /** A round part of a larger shape; it runs the same way round as the outlines above, or the overlaps would become holes. */
 const disc = (c: Pen, x: number, y: number, r: number) => { c.moveTo(x + r, y); c.arc(x, y, r, Math.PI * 2, 0, true); };
-interface Limb { mid: V[]; w: number[]; foot: V; a: number; front: boolean; far: boolean; palm: number; up: number }
+interface Limb { mid: V[]; w: number[]; foot: V; a: number; front: boolean; far: boolean; palm: number; up: number; paint?: number }
 
 /** One leg with its paw as a single shape. The line around it is drawn first, on its own, so that the body can cover the part that grows out of it. */
 function limb(c: Pen, m: Limb, only: 'line' | 'fill' | 'all' = 'all', trunk?: () => void, open = 1, depth: (p: P) => number = p => p[1]) {
@@ -43,10 +44,11 @@ function limb(c: Pen, m: Limb, only: 'line' | 'fill' | 'all' = 'all', trunk?: ()
   c.beginPath(); for (let i = 0; i < EDGE.length; i++) { const q = side(sock + EDGE[i] / long, -0.1 + (i * 1.2) / (EDGE.length - 1)); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }
   const far = [side(1, 1.3), at(70, 60), at(70, -60), side(1, -0.3)]; far.forEach(q => c.lineTo(q[0], q[1])); c.closePath(); c.save(); c.clip(); c.beginPath(); fine.forEach((p, i) => { if (i > n * 0.5) ring([p[0], p[1]], wide(i) + 1); }); c.fillStyle = WHITE; c.fill(); if (hand) c.fillRect(at(14, 0)[0] - 26, at(14, 0)[1] - 26, 52, 52); c.restore(); c.fillStyle = WHITE; // only the lower leg, also when it is folded up against the shoulder
   if (!hand) { c.beginPath(); trace(c, put(kind.edge), true); c.fill(); }
+  const wet = hueOf(m.paint); if (wet && !hand) { c.save(); c.beginPath(); trace(c, put(kind.edge), true); c.clip(); c.beginPath(); const q = put([[-30, -8.5], [-16, -7], [-9, -9.5], [-1, -7.5], [6, -9.5], [20, -8], [20, 12], [-30, 12]] as P[]); trace(c, q, true); c.fillStyle = PAINTS[wet]; c.fill(); c.strokeStyle = DEEPS[wet]; c.lineWidth = 1; c.stroke(); c.restore(); } // the toes have been in the paint
   dim(c, () => { ink(c, L.slice(Math.floor(k * (m.front ? 0.42 : 0.12))).filter((_, i) => i % 3 === 0), 8, 0.5, 0.2, SHADE); if (m.far && m.up < 0.5) { c.fillStyle = 'rgb(240,226,216)'; c.fillRect(-900, -900, 2400, 2400); } }); if (!hand) along(c, put(kind.edge.slice(3)), 4.5, SHADE); // shade at the back of the leg and under the paw
   c.restore();
   if (hand) { // the open paw, seen from below: one large pad and three small ones
-    const pad = (x: V, a: number, b: number) => { c.beginPath(); c.ellipse(x[0], x[1], a, b, up, 0, 7); c.fillStyle = PINK; c.fill(); }; pad(at(5.5, 0), 4.6, 6); for (const v of [-8, 0, 8]) pad(at(v ? 14.6 : 17.6, v * 1.02), 3, 2.4);
+    const pad = (x: V, a: number, b: number) => { c.beginPath(); c.ellipse(x[0], x[1], a * (wet ? 1.15 : 1), b * (wet ? 1.15 : 1), up, 0, 7); c.fillStyle = wet ? PAINTS[wet] : PINK; c.fill(); }; pad(at(5.5, 0), 4.6, 6); for (const v of [-8, 0, 8]) pad(at(v ? 14.6 : 17.6, v * 1.02), 3, 2.4);
     for (const v of [-4.2, 4.2]) ink(c, [at(22, v * 1.05), at(16.5, v)] as P[], 1.1, 0, 0.7);
   } else for (const q of kind.toes) ink(c, put(q), 1.15, 0.6);
   if (trunk && open > 0.05) inside(c, trunk, () => { // on the body only the lines that run out upwards
@@ -66,11 +68,11 @@ export function drawKitten(c: Pen, o: Pose, t: number, tools: SideTools, held?: 
   const shoulder = one(CHEST);
 
   const leg = (f: 'fl' | 'fr' | 'bl' | 'br'): Limb => {
-    const front = f[0] === 'f', far = f[1] === 'l', z = o[f + 'z'] * UNIT, y = Math.max(0, o[f + 'y']) * UNIT, air = smooth(y / 7);
+    const front = f[0] === 'f', far = f[1] === 'l', z = o[f + 'z'] * UNIT, far_ = front && !far ? clamp(o.reach, 0, 1) : 0, y = Math.max(-0.3 * far_, o[f + 'y']) * UNIT, air = Math.max(smooth(y / 7), smooth(far_ * 2));
     const home = front ? (far ? 147 : 182) : far ? 244 : 288, floor = front ? (far ? 342 : SOLE) : far ? 338.5 : 343.5;
     const top: V = front ? add(shoulder, [(far ? -34 : 2) - clamp(z * 0.16, -7, 7), far ? 3 : 0]) : add(hip, [far ? -36 : 0, far ? 8 : 2]);
     if (front && crate > 0.9 && y > 0.4 * UNIT) { const q: V = [home - z, floor - y], s = far ? 1 : -1; return { mid: [[q[0] + 12 * s, q[1] + 60], [q[0] + 9 * s, q[1] + 42], [q[0] + 4 * s, q[1] + 22], [q[0] + 1, q[1] - 9]], w: [30, 29, 26, 22.5], foot: q, a: 0.1, front, far, palm: 0, up: 1 }; } // comes up from inside the box
-    const short = far ? (front ? 0.88 : 0.84) : 1, l1 = (front ? 39 : 38) * short, l2 = (front ? 35 : 31) * short, reach = 84 * (far ? 0.95 : 1);
+    const short = far ? (front ? 0.88 : 0.84) : 1, l1 = (front ? 39 : 38) * short, l2 = (front ? 35 : 31) * short, reach = 84 * (far ? 0.95 : 1) * (front && !far ? 1 + 0.14 * smooth((o.rim - 0.9) / 0.1) + 0.44 * far_ : 1); // she stretches to hold the coconut
     let foot: V = [home - z + (o[f + 'x'] ?? 0) * 0, floor - y]; const d = Math.hypot(foot[0] - top[0], foot[1] - 9 - top[1]); if (d > reach) foot = [top[0] + ((foot[0] - top[0]) * reach) / d, top[1] + ((foot[1] - 9 - top[1]) * reach) / d + 9];
     // the sole stays flat while it carries her and rolls over the toes as it leaves; in the air the paw hangs from the leg
     const dx = foot[0] - top[0], dy = foot[1] - 9 - top[1], swing = Math.atan2(dx, Math.max(dy, 4)), late = clamp((dx - (front ? 14 : 30)) / 34, 0, 1);
@@ -78,7 +80,7 @@ export function drawKitten(c: Pen, o: Pose, t: number, tools: SideTools, held?: 
     foot = air < 1 ? add(foot, [lift[0] * (1 - air), lift[1] * (1 - air)]) : foot;
     const ankle = add(foot, turn([front ? 0.6 : 1, -10], -p)), high = front ? smooth((top[1] + 34 - ankle[1]) / 34) : 0, far2 = Math.hypot(ankle[0] - top[0], ankle[1] - top[1]), more = Math.max(1, far2 / (l1 + l2 - 0.5));
     const knee = joint(top, ankle, l1 * more, l2 * more, front ? lerp(-1, far ? 1 : clamp((top[0] + 4 - ankle[0]) / 14, -1, 1), high) : 1), hand = front ? o[far ? 'palmL' : 'palmR'] : 0; // front: the wrist comes forward, or the elbow hangs down when the paw is up; back: the heel points back
-    return { mid: front ? [add(top, [0, -4]), [lerp(top[0], knee[0], 0.55), lerp(top[1], knee[1], 0.55)], knee, ankle] : [add(top, [far ? 0 : -3, -3]), [lerp(top[0], knee[0], 0.5) - 1, lerp(top[1], knee[1], 0.5) + 1], knee, ankle], w: front ? (far ? [36, 35, 29, 22] : [40, 39, 31, 22.5]) : far ? [48, 42, 25, 21] : [48, 46, 27, 21.5], foot, a: p, front, far, palm: hand, up: high };
+    return { mid: front ? [add(top, [0, -4]), [lerp(top[0], knee[0], 0.55), lerp(top[1], knee[1], 0.55)], knee, ankle] : [add(top, [far ? 0 : -3, -3]), [lerp(top[0], knee[0], 0.5) - 1, lerp(top[1], knee[1], 0.5) + 1], knee, ankle], w: front ? (far ? [36, 35, 29, 22] : [40, 39, 31, 22.5]) : far ? [48, 42, 25, 21] : [48, 46, 27, 21.5], foot, a: p, front, far, palm: hand, up: high, paint: front && !far ? o.paint : 0 };
   };
   // the tail, behind everything
   const root = one([271 - 30 * crate, 236]); if (o.wag > 0.02) wag(c, root, o.wag);
@@ -113,6 +115,7 @@ export function drawKitten(c: Pen, o: Pose, t: number, tools: SideTools, held?: 
   const holds = (m: Limb, r = 21) => { c.save(); c.beginPath(); c.arc(m.foot[0] - Math.sin(m.a) * 8 - 4, m.foot[1] - 8, r, 0, 7); c.clip(); limb(c, m); c.restore(); };
   if (aloft && crate < 0.02) holds(legs.fr, 23); // the raised paw is in front of the face
   if (crate > 0.02) { c.restore(); boxFront(c, crate); for (const m of [legs.fl, legs.fr]) if (crate > 0.9 && m.foot[1] < RIM + 9) holds(m); }
+  if (o.rim > 0.74) reachOut(c, legs.fr.mid[0][1] - 6, p => { p.lineJoin = p.lineCap = 'round'; limb(p, legs.fr); });
   if (o.rope > 0.02) { const at = (m: Limb): P => [m.foot[0] - 4, m.foot[1] - 7]; rope(c, at(legs.fl), at(legs.fr), o.rope, clamp(o.taut, 0, 1)); if (o.rope > 0.6) { holds(legs.fl, 17); holds(legs.fr, 17); } }
   if (o.wand > 0.5) { const m = legs.fl; c.save(); c.translate(m.foot[0] - 5, m.foot[1] - 8); c.rotate(lerp(-2.75, -0.42, smooth((clamp(o.wandA, 0, 1) - 0.42) / 0.58))); // straight up out of the bottle first, and only then round
     drawWand(c, WAND * UNIT, clamp(o.wandA * 2 - 0.6, 0, 1)); c.restore(); holds(m, 15); } // turned round forwards, from pointing down into the bottle to standing in front of her mouth

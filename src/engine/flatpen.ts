@@ -59,3 +59,7 @@ export function carry(was: P[], now: P[], at: number) {
   const [x, y, r] = f(was), [u, v, s] = f(now), co = Math.cos(s - r), si = Math.sin(s - r);
   return (p: P[]): P[] => p.map(q => [u + (q[0] - x) * co - (q[1] - y) * si, v + (q[0] - x) * si + (q[1] - y) * co, q[2]] as P);
 }
+
+/** The arm that reaches over the rim of the tub, once more and alone, on a sheet of its own (flat.ts lays that in front of what floats there). pen: where to draw it; top: down to here, in dots of the sheet, it grows out of the body and has no line around it. */
+export const REACH: { pen?: Pen; on: boolean; top: number } = { on: false, top: 0 };
+export function reachOut(c: Pen, top: number, draw: (c: Pen) => void) { const p = REACH.pen; if (!p) return; const m = c.getTransform(); p.setTransform(m); draw(p); REACH.on = true; REACH.top = m.d * top + m.f; }

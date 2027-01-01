@@ -105,3 +105,95 @@ Tests that mislead:
 - The painted garden has a pale star in its lower right corner (about x 11, y -1). Keep the right edge of wide shots under x 10.7.
 - A shot that follows running water: aim a little ahead, so that the water fills the right half; look at its first and last picture.
 - If saving stays at its last pictures and the file keeps growing, the video writer has not noticed the end. Repaired in `server.mjs` on 29 December 2026; a server started before that needs a restart.
+
+## Found in Episodes 11 to 13 (December 2026)
+
+- A thing moved by a hand must be held by it first. A leaf sank before the paws touched it: draw it so that its tip is where the paws are, and let it start only when they have closed.
+- Friends who watch something in the air look up: `face:'sky'`. Otherwise they look straight ahead at nothing.
+- An `idle` clip longer than 4.5 s makes the friend sit down. Split it.
+- A friend who faces 'camera' stands turned to the left. After an action to the right this is a sudden turn; let them speak with `face:'right'` instead.
+- Two rounds of drawing shapes on top of each other in one path need the same direction (clockwise), or holes appear where they cross.
+- Two who run together: work out head and tail (.75 each way) for the way there and the way back. The turn is where they touch.
+- Put all times of a story with many touches into one `times.mjs` that make.mjs and sound.mjs both read; then every sound sits on its touch.
+- Close-ups of the faces one after the other (.8 s each) show small things, such as a dot on a nose; in the group picture nobody sees them.
+- When more than two call at once, the rings of sound must pass above the heads.
+
+**From the first check of Episode 13 (failed, then repaired)**
+- A friend must never walk through a bowl or another thing on the ground. When the way leads past it, cut: the next scene begins with the friend already on the other side.
+- Whoever stands beside something in the last picture of a scene is also in the next one when that shows the same spot, or it looks as if they vanished.
+- A paw that goes into a bowl: `press` with `low: true`, the friend's middle about 0.85 from the middle of the bowl. The paw changes colour only while it is hidden behind the rim (about 0.5 s after the start).
+- An upright picture of the mango garden shows about 5 units across at the depth of the paper, however large the shot is asked for. Four friends and three bowls do not fit; show those who matter.
+- When all come running into a wide picture, start the small one in the middle later, so that nobody crosses.
+
+## Found in Episode 14 (December 2026)
+
+- Save with a server that does not watch the files, or a change by the user or another session (even in `.env`) reloads the page and the saving stops after minutes: `CHOKIDAR_USEPOLLING=1 CHOKIDAR_INTERVAL=2000000000 PORT=5296 node server.mjs`. After a change in `src/` start it again and open the page with a new `?v=`.
+- After a change in the drawing code look whether the pictures really changed. The page may still show the old code; opening it with a new `?v=` helps.
+- Something high on a mound is not reached by `kick` (low paw) or `shove` (nose near the ground): `point` puts the paw on it at about .85 high.
+- Whoever comes in while speaking must be in the picture with the first word: begin the shot further out and let it follow.
+- Kunju alone in a close-up beside Chikku always caught the tail: a scene of its own (a border in `LEN`) is quicker than moving friends.
+- A canvas that is used again keeps its settings: set `globalCompositeOperation` back before drawing, or things vanish in every second picture.
+- What the independent check found and what helped: a close-up of a thing showed Minnu behind it without a head (keep the whole speaking face in it and move in slowly instead); Minnu's back end stood in Mittu's close-up (Mittu got a scene alone); "holding" hands that ended beside the thing or behind the glass (look at every hand that holds in a LARGE picture); beating wings over a neighbour's face (check a movement at its widest, not at its beginning).
+- Have the **cut** voices (`takes/finN.wav`) written down again, not only the takes: a cut had kept a wrong extra word at its start.
+- When a correction takes a movement out, read the storyboard sentence again: Kunju's raised wings ("like a proud captain") got lost that way, while their sound stayed.
+- A jump away from the audience ended with the back of Kunju's head for two pictures. Mended in `places.ts` (`headingAt`); still look at every picture of the first 0.3 s after a landing.
+
+## Found in Episode 15 (December 2026)
+
+- Chikku's tail reaches about .8 behind him. Next to a bigger friend let him look towards that friend, or the tail lies over the neighbour's face; looking at us he needs about 1.45 to the next one.
+- A standing Minnu or Mittu who looks at the camera turns the body to the LEFT. Frame the shot for that (head at the left), and give the actor's first `face` in the new scene as it was before the cut, so that the turn is seen and does not happen on the cut.
+- Name the scenes in make.mjs (list of [name, begin]) instead of counting them; then a new scene in the middle changes nothing else.
+- Four friends side by side need a wide shot of about r 4.9 in upright pictures; between the wide ones show one friend alone in a scene of its own.
+- Rocking and other small movements vanish in a wide shot: look at two opposite moments side by side, and check that all lean the same way.
+- The voices often say a counted or called word twice. Listen for it in the takes and cut with `@from-to`; long directions count as credits too: 20 lines with 3 takes each cost 2,442.
+- What the independent check found and what helped: a leaf at the edge whose friend was not in the scene (put the friend in, or frame the thing out; one scene with several shots is safer than several scenes); mouths wide open while somebody else counts (`hush: true` on the clip keeps the mouth shut); `showpaw` looked like a wave (`face: "shadow"` makes her look down at the paw); a turn one picture before the cut, because `line` turns the speaker .25 s before the first word (begin the scene .26 s before the line).
+- Kunju seen from the side cannot show the wing. For pointing beside the body: `point` with `face: "camera"` and `low: true` (to the left, with `up: true` to the right).
+- The reel file is there from the first second of saving. It is ready only when `ffprobe` shows all 1800 pictures or `made` in the page names it.
+
+## Found in Episode 16 (January 2027)
+
+- In the garden the back flowers hide the feet of friends who stand at z about 1. Put the friends and their things at z 2.8.
+- Two friends who must stand close (Minnu and Mittu beside each other) should sit: standing they need about 1.6 to 2 between them, sitting about 1.4. `puffair` keeps a sitting friend sitting.
+- When a friend sits, give the next scene a short `sit` at its start, and keep them sitting over the cut.
+- A friend who spins goes round a little to the side: give the last wide shot room on that side.
+- A thing that moves only while something else happens (the pinwheel and the breeze) gets the times in one place (`gusts` in make.mjs), and `sound.mjs` plays its notes in the same times.
+- `say.mjs cost` before making voices; a line cut too close can sound unclear, two more takes of that one line cost little.
+- Two things the independent check found in the first saved file: a raised tail of a friend who walks in can lie over the next face (let the first one sit down before the second comes), and a friend turned to us swings the tail over the thing beside it (Chikku stays side on next to the pinwheel).
+- Air from a sitting friend goes over the friend's own face if it leaves the mouth sideways: the puffs start beside the cheek and fly in an arc over the heads.
+- A written action (pointing, ears up, looking from one thing to another) needs its own clip; the spoken line does not replace it.
+- `wave` and `point` make a sitting Minnu or Mittu stand up in one picture. Use them only when standing.
+- Saving needs about 2 to 3 GB of free memory. "ran out of memory for the pictures": wait until memory is free, load the page again and save without taking pictures first.
+- `face:'sky'` threw a **sitting** kitten's head so far back that it came off the body in a close-up (the app now holds it to a small tilt for a sitting kitten or puppy). Look at a close-up of every look up, enlarged at the neck.
+- Air puffs must be looked at for **each** blower: one who stands close to the thing, or is seen from the side, can end up with none.
+- After changing anyone's starting facing or place, step through every picture around the start of their next clip and around each cut: a head can turn for a single picture, which a contact sheet never shows.
+
+## From Episode 17 (the tiny sea in the shell)
+
+- `headR` is counted on the screen, not by the side a kitten or puppy faces: leaning the ear onto a thing needs the sign of that side (`c.left` in `listen`). Look where the *ear* is, not only that the head leans.
+- Somebody who goes **into** a thing: show the head at the opening, cut to another face, and cut back with only the tail inside. Shrinking him in the air, letting him get dark from behind and turning the tail over inside the pot were all refused by the check. The tail stays small, on the far side of the opening, and ends behind the near rim.
+- What is cut off at a thing's opening must stand at the same depth (z) as that thing, otherwise the cut is beside it.
+- A tail swings to the other side when the facing changes: give both sides of a cut the same facing, also for a friend of whom only the tail is seen.
+- A friend in front of another's chest hides the pointing paw: make room between them, then point with `up`.
+- A wait over a cut (paws over the eyes): `count` with `low` keeps them there, with `held` it goes on and one eye peeps.
+- A project file that did not exist when `chrome.mjs on` was started is not found: after the very first `make.mjs`, off and on again. Several starts in a row with other programs open ran out of memory; black pictures or a save that stands still mean: off, wait, on, save.
+
+## From Episode 18 (Minnu's water fish)
+
+- A line, a print or a splash must come from the paw. The first saved file failed because the pictures drew themselves and the paw stopped above the water. Look at every touch enlarged, at 6 to 10 pictures a second, **before** the first saving.
+- "It is gone" needs the empty place in the same shot as the one who says so.
+- One who stands at the edge of a shot only with a tail, half a face or a back is a fault each time. Count half the width of the shot (height x 9/16) and the whole friend with tail before choosing the numbers; for a close-up of one friend make a scene of its own without the others.
+- Standing to sitting is another drawing: put it on a cut, and keep the same facing, otherwise the tail jumps to the other side.
+- `surprise` ends with Chikku's hands on his cheeks, over his mouth: let it end before he speaks.
+- Beside somebody small (Kunju) leave room for the big friend's raised tail and for a pointing paw.
+- A blink falls wherever the time puts it: a friend who says "I will not blink" blinked in the middle of the line. `peer` no longer blinks; step through every picture of a close-up of eyes, and again after each change of the scene times.
+
+## From Episode 19 (the yawn that hopped away)
+
+- The first saved file failed because Minnu's head left her shoulders in `nose` while she sat. A movement made for a standing friend must be looked at enlarged when it is used sitting (and the other way round). `nose` now only leans a little when the friend sits.
+- A yawn easily looks like laughing. It is a yawn with: no smile, eyes closed and not squeezed, the mouth much wider than for any word (`gape`), the head back, a slow opening and a quick end.
+- A mouth that is open over a cut needs `stuck` before the cut and `held` after it. Otherwise it shuts for two pictures.
+- When all sit for the whole film, set `sits` on every actor; otherwise they get up at the beginning of each scene.
+- `evening` in another place than before: look at the whole sky. In the mango garden a strip of rainbow and grey clouds showed (corrected in `toys.ts`).
+- "too short ... idle" from `make.mjs`: a line begins just after a scene border. Put the border exactly .25 s before the line.
+- "Only a tongue!" needs the mouth seen close. What a line names must be seen large while, or just before, it is said.
+- `Failed to fetch` after a very long saving: the computer had probably gone to sleep. Off, on, save again.

@@ -83,7 +83,7 @@ const GREY = 0.68;
 /** How much the colours have faded: only while the garden waits for its water. */
 export const paleAt = (scene: Scene, t: number) => (scene.weather === 'grey' || scene.weather === 'brightening' ? 0.34 * (skyAt(scene, t).cloud / GREY) : 0);
 export function skyAt(scene: Scene, t: number): Sky {
-  const f = t / scene.duration, w = scene.weather; if (!w || w === 'sun' || w === 'dayspass') return { cloud: 0, rain: 0, bow: 0 };
+  const f = t / scene.duration, w = scene.weather; if (!w || w === 'sun' || w === 'evening' || w === 'dayspass') return { cloud: 0, rain: 0, bow: 0 };
   if (w === 'clouding') return { cloud: smooth(f / 0.3), rain: 0.8 * smooth((f - 0.3) / 0.45), bow: 0 };
   if (w === 'rain') return { cloud: 1, rain: lerp(0.8, 1, smooth(t / 2)), bow: 0 };
   if (w === 'clearing') return { cloud: lerp(1, 0.4, smooth((f - 0.25) / 0.65)), rain: 1 - smooth((f - 0.02) / 0.5), bow: 0 };

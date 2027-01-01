@@ -76,7 +76,7 @@ export function spunChick(u: number, dur: number): Partial<Pose> { const go = cl
 
 /** The same pose with left and right changed over, so that turned to the other side it still uses the wing we can see. The drawing itself is never turned over. */
 export function other(p: Pose): Pose { const r = { ...p }; for (const [a, b] of [['fl', 'fr'], ['bl', 'br']]) for (const k of 'xyzp') { const m = k === 'x' && a === 'bl' ? -1 : 1; r[a + k] = m * (p[b + k] ?? 0); r[b + k] = m * (p[a + k] ?? 0); } for (const k of ['headY', 'headR', 'hr', 'hw', 'hx', 'lookX', 'tailF', 'flopS']) r[k] = -(p[k] ?? 0); return r; }
-const ONE_WING = new Set<ActionKey>(['whisper', 'shy', 'cry', 'talk', 'wave']);
+const ONE_WING = new Set<ActionKey>(['whisper', 'shy', 'cry', 'talk', 'wave', 'point']);
 export const chickAct = (a: ActionKey, c: Ctx): Pose => (c.left && ONE_WING.has(a) ? other(moved(a, c)) : moved(a, c));
 
 function moved(a: ActionKey, c: Ctx): Pose {
@@ -106,13 +106,15 @@ function moved(a: ActionKey, c: Ctx): Pose {
     case 'sleep': return asleep(c);
     case 'look': return add(up(), { headY: 0.75 * jerk(t, 0.85, 6) * k, headR: 0.2 * jerk(t, 1.25, 7) * k, sp: 0.045 * k, hy: 0.012 * k, headP: -0.08 * k, lid: -0.1 * k, lookX: 0.25 * jerk(t, 0.85, 6) * k });
     case 'sniff': { const q = jerk(t, 1.1, 8); return add(up(), { aim: 1, hp: 0.5 * k, headP: (-0.2 + 0.1 * jerk(t, 0.8, 4)) * k, headR: 0.34 * q * k, headY: 0.18 * q * k, hy: -0.05 * k, hz: -0.05 * k, np: (0.05 + 0.03 * jerk(t, 0.7, 2)) * k, lookY: -0.3 * k, lid: -0.12 * k, tailP: 0.15 * k, smile: 0.1 }); } // peers at something small, first with one eye and then with the other
-    case 'peck': return peck(c, 1);
+    case 'peck': if (c.begun) { const k = 0.46 * hold(c.u, 0.1, c.dur + 1, 0.25, 0.25); return add(stand(c, 0), tipped(k, 0), { aim: 1, smile: 0.3 }); } // up: leans on something low with the beak and holds it there
+      return peck(c, 1);
     case 'eat': return peck(c, 0);
     case 'scratch': { // two quick strokes backwards with one foot, then a look at what turned up
       const T = 1.7, n = floor(u / T), v = u - n * T, f = n % 2 ? 'br' : 'bl', s = n % 2 ? -1 : 1, on = hold(v, 0.08, 0.92, 0.14, 0.14) * k, q = clamp((v - 0.16) / 0.38, 0, 1.999), m = q - floor(q), back = v > 0.16 && v < 0.92 ? (m < 0.4 ? lerp(-0.2, 0.14, smooth(m / 0.4)) : lerp(0.14, -0.22, (m - 0.4) / 0.6)) : 0, lift = v > 0.16 && v < 0.92 ? (m < 0.4 ? 0.1 * sin((PI * m) / 0.4) + 0.012 : 0.012) : 0, look = hold(v, 1.02, 1.55, 0.14) * k;
       return add(up(), { aim: 1, hp: 0.3 * on, headP: -0.12 * on, hr: -0.09 * s * on, hx: -0.045 * s * on, hy: -0.02 * on, [f + 'z']: back * on, [f + 'y']: lift * on, [f + 'p']: (m < 0.4 ? 0.7 : 0.15) * on, flop: 0.2 * on * abs(beat(v, 2.6)), tailP: 0.2 * on, tailF: 0.4 * beat(v, 2.6) * on }, wings(0.4 * on, -0.75), tipped(0.62 * look, 0), { headR: 0.25 * s * look, lookY: -0.2 * k });
     }
     case 'flap': { // stands tall and beats the wings; the feet leave the grass a little
+      if (c.rim) { const f = beat(u, 1.1), g = beat(u, 2.2); return add(up(), { hy: 0.014 * k - 0.026 * f * k, sp: 0.045 * k, hp: -0.1 * k, headP: -0.04 * k, hr: 0.035 * beat(u, 0.55) * k, flop: 0.12 * k + 0.1 * f * k, tailP: -0.1 * k, smile: 1, mouth: 0.3 * k, lid: 0 }, wings(0.9 * k, 0.95 + 0.12 * g, -0.05, -0.15 * g)); } // captain on a floating coconut: the wings stay up, the feet stay down, and it bobs
       const f = beat(u, 3.8), h = max(0, beat(u - 0.06, 1.9)) * smooth((u - 0.3) / 0.3) * k; return add(up(), { hp: -0.13 * k, hy: 0.018 * k - 0.02 * f * k, sp: 0.03 * k, lift: 0.09 * h, headP: 0.03 * k, flop: 0.3 * k + 0.2 * f * k, tailP: -0.12 * f * k, blp: 0.7 * h, brp: 0.7 * h, blz: 0.03 * h, brz: -0.03 * h, smile: 0.7, mouth: 0.6 * k, lid: 0 }, wings(k, 0.25 + 0.95 * f, -0.12, -0.8 * beat(u - 0.05, 3.8)));
     }
     case 'splash': { // little jumps on the spot, both feet down together
@@ -146,6 +148,9 @@ function moved(a: ActionKey, c: Ctx): Pose {
     case 'dance': { // hop, hop, and a flutter
       const w = t * 2, q = w - floor(w), n = floor(w), s = n % 2 ? 1 : -1, h = bump(q * 1.25), d = q > 0.8 ? sin(((q - 0.8) / 0.2) * PI) : 0, tw = lerp(-s, s, smooth(q * 1.2)); return add(up(), { lift: 0.08 * h * k, hy: -0.05 * d * k, hx: 0.05 * tw * k, hr: 0.1 * tw * k, hw: 0.32 * tw * k, headR: -0.12 * tw * k, headY: -0.25 * tw * k, flop: (0.3 * h + 0.3 * d) * k, flopS: 0.3 * (q - 0.5) * s * k, tailF: 0.7 * tw * k, smile: 1, mouth: 0.6 * k, lid: n % 4 === 3 ? hold(q, 0.1, 0.8, 0.1) * k : 0, squint: 1, bly: 0.05 * h * (s > 0 ? 1 : 0) * k, bry: 0.05 * h * (s < 0 ? 1 : 0) * k, blp: 0.4 * h * k, brp: 0.4 * h * k }, wingL(k, 0.35 + 0.55 * h * (s > 0 ? 1 : 0.2), 0.05), wingR(k, 0.35 + 0.55 * h * (s < 0 ? 1 : 0.2), 0.05));
     }
+    case 'point': { // one wing reaches out ahead, the body leans after it, with tiny excited hops of the body
+      const w = beat(u, 1.5), h = abs(beat(u, 1.5)); if (c.low) { const s = c.begun ? 1 : -1; return add(rest(c, 0.3), { hp: 0.08 * k, headP: 0.16 * k, headY: 0.95 * s * k, headR: 0.04 * beat(u, 0.6) * k, hy: 0.01 * h * k, brow: 0.35 * k, smile: 0.5, lookY: -0.4 * k }, (s > 0 ? wingL : wingR)(k, -0.35 + 0.08 * w, 0, 0.25)); } // facing us: one wing straight out to the side, the head turned that way and down (left; with up: right)
+      return add(rest(c, 0.3), { hp: 0.1 * k, sp: 0.03 * k, headP: -0.06 * k, hy: 0.014 * h * k, headR: 0.05 * beat(u, 0.6) * k, flop: 0.12 * h * k, brow: 0.35 * k, lid: -0.08 * k, smile: 0.7 }, wingR(k, 0.3 + 0.07 * w, 0.95, -0.2)); }
     case 'wave': { // both wings up, one foot off the grass, as in the sheet
       const f = beat(u, 2.6), h = 0.5 - 0.5 * cos(u * TAU * 1.3); return add(rest(c, 0.25), { hr: -0.07 * k, headR: 0.09 * k + 0.03 * f * k, hy: 0.02 * h * k, flop: 0.25 * h * k, smile: 1, mouth: 0.75 * k, headP: -0.05 * k }, c.posture === 'stand' ? { bly: (0.12 + 0.03 * h) * k, blz: 0.14 * k, blp: -0.6 * k, hx: -0.035 * k } : {}, wingL(k, 0.75 + 0.42 * f, 0.1, -0.5 * f), wingR(k, 0.4 + 0.12 * f, 0.1));
     }

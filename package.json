@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "tsc --noEmit"
+    "stop": "node stop.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test test/instagram.test.mjs test/posting.test.mjs test/twin.test.mjs test/agent.test.mjs test/characters.test.mjs test/service.test.mjs test/pictures.test.mjs test/stop.test.mjs test/telegram.test.mjs test/newscript.test.mjs test/youtube.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

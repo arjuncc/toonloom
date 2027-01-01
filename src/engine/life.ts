@@ -1,5 +1,6 @@
 // Paru the butterfly, the caterpillar, its leafy plant, the chrysalis and the new butterfly that comes out of it: where they are and what they do.
 // Nothing is drawn here (see sets/life.ts), and every moment can be worked out by itself.
+import { FLOATLOOKS, floatSpot } from './float';
 import { SHINES, shineSpot } from './shine';
 import { along } from './toys';
 import { butterflyAt, thingOf, type Fly } from './brook';
@@ -49,7 +50,7 @@ export function youngAt(scene: Scene, t: number): Young | undefined {
   if (c && !(q.fly?.length)) { const out = c.u >= 1 && !thingOf(scene, 'chrysalis')!.hatch ? 1 : smooth((c.u - 0.42) / 0.55), r = sin(c.rock) * 0.5; return { x: c.x + r * HOLDS * c.size, y: c.y - lerp(0.33, HOLDS, out) * c.size, z: c.z + 0.02, way: 0, rest: 1, out, spread, hangs: 1, size: size * lerp(0.62, 1, out) * c.size }; }
   const f = flight(q, t), first = q.fly?.[0], hold = c && first ? 1 - smooth((t - first[0]) / 0.5) : 0; return { ...f, out: 1, spread, hangs: hold, size };
 }
-function flight(q: Thing, t: number): Fly {
+export function flight(q: Thing, t: number): Fly {
   const at = (u: number) => (q.fly?.length ? along(q.fly, u) : [q.x + 0.75 * sin(u * 0.62) + 0.2 * sin(u * 1.9), 1.55 + 0.26 * sin(u * 1.1) + 0.12 * sin(u * 2.7), q.z + 0.15 * cos(u * 0.8)]), [x, y, z] = at(t), a = at(t - 0.2), b = at(t + 0.2), v = (b[0] - a[0]) / 0.4, all = abs(v) + abs(b[1] - a[1]) / 0.4, rest = 1 - smooth(all / 0.35);
   return { x: x + 0.03 * sin(t * 2.3) * (1 - rest), y: y + 0.055 * sin(t * 3.4) * (1 - rest * 0.85), z, way: clamp(v / 0.9, -1, 1), rest };
 }
@@ -58,14 +59,18 @@ export function paruAt(scene: Scene, t: number): Fly | undefined { const q = thi
 /** How far the wings are open, 0.12 (shut) to 1. sits: 1 when it sits or hangs quietly and only opens and shuts them slowly. */
 export const beat = (f: Fly, t: number, sits: number) => { const fast = 0.7 + 0.3 * sin(t * 15), hover = 0.76 + 0.24 * sin(t * 9), slow = 0.7 + 0.3 * sin(t * 2.4); return lerp(lerp(fast, hover, f.rest), slow, sits); };
 
+/** Where the firefly is. Without a way of its own it hovers about, or sits still if it sits or hides behind leaves. */
+export function fireflyAt(scene: Scene, t: number): (Fly & { q: Thing }) | undefined { const q = thingOf(scene, 'firefly'); if (!q) return; const y = q.high ?? 1.1; return { ...(q.fly?.length || !(q.sits || q.hid || q.leaf) ? flight(q, t) : { x: q.x, y, z: q.z, way: 0, rest: 1 }), q }; }
+
 /** What `face` can name here, as a point to look at. */
 export function lifeSpot(scene: Scene, what: string | undefined, t: number): { x: number; y: number; z: number } | undefined {
   if (what && SHINES.includes(what)) return shineSpot(scene, what, t);
-  if (what === 'butterfly') return butterflyAt(scene, t); if (what === 'paru') return paruAt(scene, t);
+  if (what && FLOATLOOKS.includes(what)) return floatSpot(scene, what, t);
+  if (what === 'butterfly') return butterflyAt(scene, t); if (what === 'paru') return paruAt(scene, t); if (what === 'firefly') return fireflyAt(scene, t);
   if (what === 'newbutterfly') return youngAt(scene, t); if (what !== 'plant') return;
   const c = caseAt(scene, t); if (c) return { x: c.x, y: c.y - 0.3, z: c.z }; const w = wormAt(scene, t); if (w) return { x: w.x, y: w.y + 0.2, z: w.z }; const p = thingOf(scene, 'leafplant'); return p && { x: p.x + LEAF.mid[0], y: 1, z: p.z };
 }
-export const LOOKS = ['butterfly', 'paru', 'newbutterfly', 'plant', 'shiny', 'lightspot'];
+export const LOOKS = [...FLOATLOOKS, 'butterfly', 'paru', 'newbutterfly', 'plant', 'firefly', 'shiny', 'lightspot'];
 
 // ------------------------------------------------------------------ days go by
 export interface Hour { night: number; gold: number; up: number; moon: number }

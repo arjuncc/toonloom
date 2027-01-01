@@ -8,19 +8,20 @@ import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer as createVite } from 'vite';
+import { banner } from './banner.mjs';
 import react from '@vitejs/plugin-react';
 import { kindOf } from './shared/catalog.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 5180;
-const DATA = path.join(ROOT, 'data');
+const DATA = process.env.TOONLOOM_DATA ? path.resolve(process.env.TOONLOOM_DATA) : path.join(ROOT, 'data'); // another folder is for tests, away from the real cartoons
 const DIRS = { projects: path.join(DATA, 'projects'), assets: path.join(DATA, 'assets'), exports: path.join(DATA, 'exports') };
 for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true });
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* .env is optional */ }
 
 const ffmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' }), hasFfmpeg = ffmpeg.status === 0;
 const LIST_FLAG = Number(/^ffmpeg version n?(\d+)\./.exec(ffmpeg.stdout || '')?.[1] ?? 99) >= 7 ? '-/filter_complex' : '-filter_complex_script'; // newer versions read a list from a file with another name
-const MIME = { '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.webm': 'audio/webm' };
+const MIME = { '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.webm': 'audio/webm', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.mov': 'video/quicktime' };
 const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac', '.webm']);
 const ID = /^[a-z0-9-]{1,64}$/i;
 const ASSET = /^[a-f0-9]{16}\.[a-z0-9]{2,5}$/;
@@ -175,10 +176,72 @@ async function api(req, res, url) {
     const { writeStory } = await import('./story.mjs');
     return send(res, 200, await writeStory(await json(req, 200e3)));
   }
+
+  if (kind === 'instagram' && m === 'GET') {
+    const { statistics } = await import('./instagram.mjs');
+    return send(res, 200, await statistics(num(url.searchParams.get('days') ?? 30, 1, 90, 'days'), url.searchParams.has('fresh')));
+  }
+  if (kind === 'strategy' && m === 'GET') return send(res, 200, await (await import('./strategy.mjs')).strategy(url.searchParams.has('fresh'), undefined, url.searchParams.has('kept')));
+  if (kind === 'videos' && m === 'GET') return send(res, 200, id ? await (await import('./strategy.mjs')).wordsFor(id) : await (await import('./show.mjs')).videos());
+  if (kind === 'finished' && m === 'GET') { // the folder episodes/
+    const { EPISODES, finished, poster, VIDEO } = await import('./show.mjs');
+    if (!id) return send(res, 200, await finished());
+    need(VIDEO.test(id), 400, 'Bad file name');
+    return action === 'poster' ? sendFile(req, res, await poster(id)) : sendFile(req, res, path.join(EPISODES, id), url.searchParams.has('download'));
+  }
+  if (kind === 'studio' && m === 'GET') return send(res, 200, await (await import('./agent.mjs')).studio(id));
+  if (kind === 'studio' && id === 'new' && m === 'POST') return send(res, 200, await (await import('./newscript.mjs')).create(await json(req, 1e6)));
+  if (kind === 'studio' && !id && m === 'POST') { const o = await json(req, 2e6); return send(res, 200, await (await import('./agent.mjs')).upload(o.name, o.text)); }
+  if (kind === 'characters') { // ref-img/<id>/
+    const c = await import('./characters.mjs'), name = url.searchParams.get('name');
+    if (!action) return send(res, 200, m === 'GET' ? id ? await c.character(id) : await c.characters() : m === 'POST' && !id ? await c.create(await json(req, 1e5)) : m === 'PUT' ? await c.save(id, await json(req, 1e5)) : m === 'DELETE' ? await c.remove(id) : need(false, 405, 'Not possible'));
+    if (action === 'thumb' && m === 'GET') return sendFile(req, res, await c.thumb(id, name));
+    if (action === 'file') return m === 'GET' ? sendFile(req, res, await c.fileOf(id, name)) : send(res, 200, m === 'POST' ? await c.addFile(id, name, await body(req, 200e6)) : m === 'DELETE' ? await c.removeFile(id, name) : need(false, 405, 'Not possible'));
+  }
+  if (kind === 'telegram') { // one video into the creator's own chat
+    const t = await import('./telegram.mjs');
+    return send(res, 200, m === 'GET' ? await t.state() : m === 'POST' ? id === 'stop' ? await t.stopSending() : await t.sendFilm(await json(req, 1e5)) : need(false, 405, 'Not possible'));
+  }
+  if (kind === 'youtube') { // the show's channel
+    const y = await import('./youtube.mjs');
+    if (m === 'GET' && id === 'back') { const to = await y.signedIn(url.searchParams); need(to, 400, 'This sign-in is not known any more. Open Toonloom, and press “Sign in with Google” again.'); res.writeHead(302, { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); return res.end(); }
+    if (m === 'GET') return send(res, 200, id === 'words' ? await y.words(action) : await y.state({ fresh: url.searchParams.has('fresh'), brief: url.searchParams.has('brief') }));
+    const does = { signin: () => y.signIn(PORT, req.headers.host), signout: y.signOut, upload: y.upload, stop: y.stop, change: y.change, match: y.match }; need(m === 'POST' && Object.hasOwn(does, id ?? ''), 404, 'Not found');
+    return send(res, 200, await does[id](await json(req, 1e5)));
+  }
+  if (kind === 'calendar' && m === 'GET') return send(res, 200, await (await import('./calendar.mjs')).calendar(url.searchParams.has('fresh')));
+  if (kind === 'pictures' && m === 'GET') { // backgrounds and sheets with things
+    const p = await import('./pictures.mjs');
+    return id ? sendFile(req, res, await p.pictureOf(id, action, parts[3])) : send(res, 200, await p.pictures());
+  }
+  if (kind === 'agent') { // the Minnu Mittu agent in the background
+    const { agentPage, brief, stop, tell } = await import('./agent.mjs');
+    if (m === 'GET') return send(res, 200, id === 'brief' ? await brief() : await agentPage(id));
+    if (m === 'POST') { const o = await json(req, 1e5); return send(res, 200, id === 'stop' ? await stop(o.id) : await tell(o.text, o.id)); }
+  }
+  if (kind === 'posted' && m === 'PUT') { const { file, on, reel } = await json(req, 1e4); return send(res, 200, await (await import('./show.mjs')).markPosted(file, Boolean(on), reel)); }
+  if (kind === 'stories') {
+    const { storyList, look, review } = await import('./assessment.mjs');
+    if (m === 'GET') return send(res, 200, id ? await look(id) : await storyList());
+    if (m === 'POST' && id) return send(res, 200, await review(id));
+  }
+  if (kind === 'post') { // on Instagram
+    const { posting, post, cancel } = await import('./posting.mjs');
+    if (m === 'GET') return send(res, 200, await posting());
+    if (m === 'POST') return send(res, 200, id === 'cancel' ? await cancel() : await post(await json(req, 1e5)));
+  }
+  if (kind === 'plans') { // at the twin, which posts them on time
+    const t = await import('./twin.mjs');
+    if (m === 'GET' && !id) return send(res, 200, await t.planned());
+    if (m === 'PATCH' && id) return send(res, 200, await t.change(id, await json(req, 1e5)));
+    if (m === 'POST' && action === 'now') return send(res, 200, await t.hurry(id));
+    if (m === 'DELETE' && id) return send(res, 200, await t.remove(id));
+  }
   throw new HttpError(404, 'Not found');
 }
 
-const vite = await createVite({ root: ROOT, configFile: false, appType: 'spa', plugins: [react()], server: { middlewareMode: true, hmr: { port: PORT + 1, host: '127.0.0.1' }, watch: { ignored: ['**/data/**'] }, fs: { deny: ['.env', '.env.*', 'data/**'] } } });
+banner(ROOT);
+const vite = await createVite({ root: ROOT, configFile: false, appType: 'spa', plugins: [react()], server: { middlewareMode: true, hmr: { port: PORT + 1, host: '127.0.0.1' }, watch: { ignored: ['**/data/**', '**/episodes/**'] }, fs: { deny: ['.env', '.env.*', 'data/**'] } } });
 
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 http.createServer(async (req, res) => {
@@ -192,7 +255,7 @@ http.createServer(async (req, res) => {
     await api(req, res, url);
   } catch (e) {
     if (!e.status) console.error(e);
-    if (!res.headersSent) send(res, e.status || 500, { error: e.message || 'Something went wrong' });
+    if (!res.headersSent) send(res, e.status || 500, { error: e.message || 'Something went wrong', trouble: (await import('./service.mjs')).troubleOf(e) ?? undefined });
     else res.end();
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`Toonloom: http://localhost:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => { console.log(`Toonloom: http://localhost:${PORT}`); void import('./twin.mjs').then(t => t.watch()); });

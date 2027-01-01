@@ -163,6 +163,10 @@ All ten videos are in `data/exports`, each 70 seconds (Episode 07 has 115, Episo
 | 08 Whose shadow (80 seconds) | `minnu-episode-08-shadow-title-at-end.mp4` | `nizhal08` | `nizhal` |
 | 09 Mirror | `minnu-episode-09-mirror-title-at-end.mp4` | `kannad09` | `kannadi` |
 | 10 Grandpa Fish's gift | `minnu-episode-10-gift-title-at-end.mp4` | `meenam10` | `meen` |
+| 11 Mittu's echo | `minnu-episode-11-echo-title-at-end.mp4` | `dhwani11` | `dhwani` |
+| 12 Kunju's little star | `minnu-episode-12-star-title-at-end.mp4` | `naksha12` | `nakshatram` |
+| 13 Minnu's magic colour | `minnu-episode-13-colour-title-at-end.mp4` | `niram013` | `niram` |
+| 14 Will it float | `minnu-episode-14-float-title-at-end.mp4` | `pongum14` | `pongumo` |
 
 Episodes 01 and 02 were built before the shared kit. Copy from 03 to 06 instead.
 

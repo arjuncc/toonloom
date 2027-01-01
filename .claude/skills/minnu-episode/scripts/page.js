@@ -12,6 +12,7 @@ window.snap = async (n, p, list, w = 300, cols = 6) => {
   kit.stage.draw(o, p, list[0]); await new Promise(r => setTimeout(r, 60));
   list.forEach((t, i) => { kit.stage.draw(o, p, t); const x = (i % cols) * w, y = Math.floor(i / cols) * h; c.drawImage(one, x, y); c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x, y, 44, 15); c.fillStyle = '#fff'; c.font = '11px sans-serif'; c.fillText(t.toFixed(2), x + 4, y + 11); });
   const k = document.createElement('canvas'), f = Math.min(1, 1800 / big.width); k.width = big.width * f; k.height = big.height * f; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, k.width, k.height);
+  if (kit.own) return k.toDataURL('image/jpeg', 0.88); // chrome.mjs takes it itself
   return (await fetch('http://127.0.0.1:5199/?n=' + n, { method: 'POST', body: k.toDataURL('image/jpeg', 0.88) })).text();
 };
 /** Saves projects as Full HD videos, one after the other. Do not wait for it: read window.prog and window.made. */

@@ -3,3 +3,5 @@ data
 .env
 # Pictures of the Kathu film, made by others
 ref-img/kathu
+# Copies of the finished videos, too large for git
+/episodes/

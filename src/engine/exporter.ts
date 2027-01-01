@@ -3,7 +3,7 @@
 import { loadAll, loudness } from './audio';
 import { mangoReady } from './sets/mango';
 import { riverReady } from './sets/river';
-import { oldTreeReady, pathReady, shoreReady, underwaterReady } from './sets/views';
+import { oldTreeReady, pathReady, rocksReady, shoreReady, underwaterReady } from './sets/views';
 import type { Stage } from './stage';
 import { shapeOf, totalDuration, type Project } from './types';
 
@@ -19,7 +19,7 @@ export interface Exported { url: string; path: string; size: number }
 /** size: the short side of the picture, so 1080 is 1920 x 1080 wide and 1080 x 1920 tall. */
 export const pixels = (p: { width: number; height: number }, size: number) => { const k = size / Math.min(p.width, p.height); return { width: Math.round((p.width * k) / 2) * 2, height: Math.round((p.height * k) / 2) * 2 }; };
 /** Done when the pictures of all places in the story have arrived. */
-export const picturesReady = (p: Project) => { const has = (k: string) => p.scenes.some(s => s.set === k); return Promise.all([has('mango') && mangoReady(), has('river') && riverReady(), has('path') && pathReady(), has('oldtree') && oldTreeReady(), has('shore') && shoreReady(), has('underwater') && underwaterReady()]); };
+export const picturesReady = (p: Project) => { const has = (k: string) => p.scenes.some(s => s.set === k); return Promise.all([has('mango') && mangoReady(), has('river') && riverReady(), has('path') && pathReady(), has('oldtree') && oldTreeReady(), has('shore') && shoreReady(), has('underwater') && underwaterReady(), has('rocks') && rocksReady()]); };
 export async function exportVideo(stage: Stage, p: Project, size: number, progress: (done: number, total: number) => void, signal: AbortSignal): Promise<Exported> {
   await Promise.all([picturesReady(p), loadAll(p), document.fonts.load('700 40px "Baloo Chettan 2"', 'കാത്തു A')]);
   const canvas = document.createElement('canvas'); Object.assign(canvas, pixels(p, size));

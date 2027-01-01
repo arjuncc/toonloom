@@ -78,8 +78,8 @@ The name is **Minnu & Mittu**. The storyboards still say "Minnu & Friends"; that
 | Mittu മിട്ടു | Cream and brown Shih Tzu puppy, blue collar | Cheerful friend |
 | Kunju കുഞ്ഞു | Tiny yellow chick | The smallest, full of energy |
 | Chikku ചിക്കു | Striped squirrel, green scarf | Quick and clever |
-| Malu മാലു | Mother cat, scarf with leaves | Now and then; only heard in Episode 02 |
-| July ജൂലൈ | Mother dog, red bow, purple collar | Not in an episode yet |
+| Malu മാളു | Mother cat, scarf with leaves | Now and then; only heard in Episode 02 |
+| July ജൂലി | Mother dog, red bow, purple collar | Not in an episode yet |
 
 - **Switched off for now:** Kathu, Kittu and Appu, and the whole 3D screen. They are hidden, not deleted. `SHOW_OLD_FRIENDS` and `SHOW_3D` in `shared/catalog.mjs` bring them back; only on the user's wish.
 - **Drawn, but not in Toonloom yet:** Kakkachan the crow (`ref-img/kakkachan`; his only name, never Kaakku or Kakku) and Tuttu the puppy (`ref-img/tuttu`). Kakkachan is a wise adult; the user said yes to him on 30 December 2026 for the crow's mirror story, which comes after Episode 08.
@@ -154,6 +154,9 @@ All are in `data/exports`.
 | 08 Whose shadow, ആരുടെ നിഴലാണിത്? | `minnu-episode-08-shadow-title-at-end.mp4` | `nizhal08` | `nizhal` |
 | 09 Mirror, കാക്കച്ചന്റെ കണ്ണാടി | `minnu-episode-09-mirror-title-at-end.mp4` | `kannad09` | `kannadi` |
 | 10 Grandpa Fish's gift, മുത്തശ്ശൻ മീനിന്റെ സമ്മാനം | `minnu-episode-10-gift-title-at-end.mp4` | `meenam10` | `meen` |
+| 11 Mittu's echo, മിട്ടുവിന്റെ പ്രതിധ്വനി | `minnu-episode-11-echo-title-at-end.mp4` | `dhwani11` | `dhwani` |
+| 12 Kunju's little star, കുഞ്ഞുവിന്റെ നക്ഷത്രം | `minnu-episode-12-star-title-at-end.mp4` | `naksha12` | `nakshatram` |
+| 13 Minnu's magic colour, മിന്നുവിന്റെ മാജിക് നിറം | `minnu-episode-13-colour-title-at-end.mp4` | `niram013` | `niram` |
 
 Episode 01 exists three times as a project:
 
@@ -220,12 +223,13 @@ A project is one JSON file. Its full description is `src/engine/types.ts`.
 - **Sounds** and **subtitles** count from the start of the film. A sound names a file in `data/assets`.
 - `mouths` on a sound and `who` on a subtitle say whose mouth moves.
 - `hideSubtitles` takes the words off the picture. The mouths still follow them.
+- `storyboard` is the .md file the user uploaded in the app, as it was written. `newcomers` are friends of the story who are not drawn yet: name, look, and the YouTube Shorts that show how they should move (`links`, each with what it shows). **Read both before building an episode or drawing a new character.**
 
 ### From project to picture
 
 - `evaluate.ts` works out where everybody is at a given moment, and `stage.ts` draws it.
 - **Every picture depends only on its time.** Nothing may remember the picture before. Otherwise the saved video differs from the preview.
-- `script.ts` turns written sentences into scenes, in English or Malayalam.
+- `script.ts` turns written sentences into scenes, in English or Malayalam. `storyboard.ts` does it for a whole storyboard file and keeps every spoken line.
 - `visemes.ts` gives the mouth shapes for the sounds in the words.
 - The files for each character are listed at the end of [README.md](README.md).
 
@@ -296,7 +300,7 @@ July has no voice yet. The list the scripts use is in `data/episodes/olichukali/
 
 | Key | Where | Used for |
 |---|---|---|
-| `ELEVENLABS_API_KEY` | `.env` in this folder | Recording voices, paid |
+| `ELEVENLABS_API_KEY_2`, otherwise `ELEVENLABS_API_KEY` | `.env` in this folder or in Cadence | Recording voices, paid |
 | `GEMINI_API_KEY` | `F:\Voleergo\cadence\.env`, shared with that project | Checking the recordings |
 | `ANTHROPIC_API_KEY` | Not set | Only "Make with AI" in Toonloom |
 

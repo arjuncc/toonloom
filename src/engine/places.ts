@@ -7,6 +7,7 @@ import { airOf, leaps, skidOf, type Plan as Build, type Posture } from './action
 import { DESIGNS } from './cast';
 import { dashAt } from './chikku';
 import { FLY } from './crow';
+import { carries } from './float';
 import { trailing } from './flatchikku';
 import { MUMS } from './flatpen';
 import { BRANCH, groundHeight } from './sets/ground';
@@ -31,11 +32,11 @@ export const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The story of one actor as an unbroken line of parts, resting in between. */
 function timeline(a: Actor): Seg[] {
-  const out: Seg[] = []; let at = { x: a.at.x, z: a.at.z }, posture: Posture = 'stand', time = 0;
+  const out: Seg[] = []; let at = { x: a.at.x, z: a.at.z }, posture: Posture = a.sits ? 'sit' : 'stand', time = 0;
   const rest = (until: number) => { if (until > time + 1e-4 || !out.length) out.push({ action: 'idle', start: time, end: until, from: at, to: at, posture }); time = Math.max(time, until); };
   for (const c of [...a.clips].sort((p, q) => p.start - q.start)) {
     if (c.start > time + 1e-4) rest(c.start);
-    if (['sit', 'bat', 'wash', 'roll', 'shy', 'count', 'hide', 'rustle'].includes(c.action) && !(c.action === 'shy' && MUMS.has(a.char))) posture = 'sit'; else if (c.action === 'sleep') posture = 'lie'; else if (['walk', 'run', 'trot', 'jump', 'fly', 'pounce', 'sniff', 'stand', 'dance', 'cheer', 'eat', 'play', 'stretch', 'bounce', 'slide', 'chase', 'yarn', 'peek', 'tug', 'whisper', 'spin', 'hop', 'peck', 'scratch', 'flap', 'shake', 'tumble', 'nibble', 'bury', 'flick', 'belly', 'pep', 'shy', 'point', 'climb', 'nudge', 'tiptoe', 'tap', 'bow', 'longleaf', 'guide', 'flower', 'clear'].includes(c.action)) posture = 'stand';
+    if (['sit', 'bat', 'wash', 'roll', 'shy', 'count', 'hide', 'rustle', 'ride', 'listen'].includes(c.action) && !(c.action === 'shy' && MUMS.has(a.char))) posture = 'sit'; else if (c.action === 'sleep') posture = 'lie'; else if (['walk', 'run', 'trot', 'jump', 'fly', 'pounce', 'sniff', 'stand', 'dance', 'cheer', 'eat', 'play', 'stretch', 'bounce', 'slide', 'chase', 'yarn', 'peek', 'tug', 'whisper', 'spin', 'hop', 'peck', 'scratch', 'flap', 'shake', 'tumble', 'nibble', 'bury', 'flick', 'belly', 'pep', 'shy', 'point', 'climb', 'nudge', 'tiptoe', 'tap', 'bow', 'longleaf', 'guide', 'flower', 'clear', 'shrug', 'aside', 'press', 'showpaw', 'shove', 'letgo', 'inpot', 'popout'].includes(c.action)) posture = 'stand';
     const to = travels(c.action) && c.to ? { x: c.to.x, z: c.to.z } : at;
     out.push({ action: c.action, start: Math.max(time, c.start), end: c.start + c.duration, from: at, to, posture, clip: c, dash: a.char === 'chikku' && c.action === 'trot' });
     at = to; time = Math.max(time, c.start + c.duration);
@@ -135,7 +136,7 @@ function headings(a: Actor, scene: Scene, s: Seg[]) {
 }
 function headingAt(a: Actor, scene: Scene, p: Plan, i: number, k: number, t: number) {
   const g = p.segs[i], before = i ? p.turns[i - 1] : startFace(a, scene, p.segs);
-  const after = moves(g) && g.bend ? wayOf(g, k, scene) : p.turns[i]; if (ALLROUND.has(a.char)) { const near = (v: number) => Math.atan2(Math.sin(v), Math.cos(v)), p0 = near(before), p1 = near(after); if (Math.abs(p1 - p0) < 4.4) return p0 + (p1 - p0) * smooth((t - g.start) / 0.34); } // drawn all round: it turns past the audience, not with its back to them
+  const after = moves(g) && g.bend ? wayOf(g, k, scene) : p.turns[i]; if (ALLROUND.has(a.char)) { const near = (v: number) => Math.atan2(Math.sin(v), Math.cos(v)), was = near(before), p0 = a.char === 'kunju' && i && !moves(g) && p.segs[i - 1].action === 'jump' && Math.cos(was) < 0 ? was - 0.65 * Math.sin(was) : was /* a jump away from us is drawn from the side, so it turns on from there and never shows the back of its head */, p1 = near(after); if (Math.abs(p1 - p0) < 4.4) return p0 + (p1 - p0) * smooth((t - g.start) / 0.34); } // drawn all round: it turns past the audience, not with its back to them
   return turn(before, after, smooth((t - g.start) / (g.action === 'run' || g.action === 'trot' || g.action === 'slide' || g.action === 'belly' || g.action === 'chase' ? 0.2 : 0.34)));
 }
 
@@ -148,13 +149,13 @@ export function bodyAt(a: Actor, scene: Scene, t: number) {
   let y: number;
   if (set === 'mango' && g.from !== g.to && onBranch(g.from.z) && !onBranch(g.to.z)) { const q = clamp((t - g.start) / 0.6, 0, 1); return { s, i, g, k, x, y: groundHeight(set, g.from.x, g.from.z) * (1 - q * q), z, heading, climb: undefined }; } // hops down from the branch and is off
   if (leaps(g.action)) {
-    const y0 = groundHeight(set, g.from.x, g.from.z), y1 = groundHeight(set, g.to.x, g.to.z), len = dist(g.from, g.to);
+    const y0 = Math.max(groundHeight(set, g.from.x, g.from.z), carries(scene, a.char, g.from.x, g.from.z, t)), y1 = Math.max(groundHeight(set, g.to.x, g.to.z), carries(scene, a.char, g.to.x, g.to.z, t)), len = dist(g.from, g.to);
     y = lerp(y0, y1, k) + 4 * k * (1 - k) * ((g.action === 'pounce' ? 0.26 : 0.42) + len * 0.1 + Math.abs(y1 - y0) * 0.35);
   } else if (g.from !== g.to) { // average the ground under the body so steps are climbed smoothly
     y = 0; const dx = Math.sin(heading) * 0.28, dz = Math.cos(heading) * 0.28;
     for (let n = -2; n <= 2; n++) y += groundHeight(set, x + (dx * n) / 2, z + (dz * n) / 2) / 5;
     y = lerp(y, groundHeight(set, x, z), Math.max(smooth(1 - k * 12), smooth((k - 0.92) / 0.08)));
-  } else y = Math.max(groundHeight(set, x, z), a.char === 'kakkachan' ? perchAt(scene, x, z) : 0);
+  } else y = Math.max(groundHeight(set, x, z), a.char === 'kakkachan' ? perchAt(scene, x, z) : 0, carries(scene, a.char, x, z, t));
   return { s, i, g, k, x, y, z, heading, climb: undefined };
 }
 
@@ -182,7 +183,7 @@ const GAP = 0.07; // air between two friends
 const few = (g: Seg) => Math.min(0.12, 0.25 / Math.max(dist(g.from, g.to), 0.1));
 /** Solid things in each set. Low ones only stop feet. */
 const SOLID: Record<SetKey, { x: number; z: number; r: number; low?: boolean }[]> = {
-  meadow: [{ x: -3.75, z: -2.75, r: 0.8 }, { x: 3.7, z: -1.5, r: 0.1 }], treehouse: [{ x: -0.7, z: -3.75, r: 2.6 }], room: [{ ...BOWL, r: 0.48, low: true }, { x: -2.55, z: -1.6, r: 0.42 }], garden: [{ x: -3.75, z: -2.6, r: 0.45 }, { x: 3.7, z: -2.7, r: 0.95 }], mango: [{ x: -2.5, z: -1.75, r: 0.6 }, { ...LANDS, r: 0.42, low: true }], river: [], path: [], shore: [], underwater: [], oldtree: [{ x: 4.8, z: -0.35, r: 1.15 }], // and nobody stands where the mango comes down
+  meadow: [{ x: -3.75, z: -2.75, r: 0.8 }, { x: 3.7, z: -1.5, r: 0.1 }], treehouse: [{ x: -0.7, z: -3.75, r: 2.6 }], room: [{ ...BOWL, r: 0.48, low: true }, { x: -2.55, z: -1.6, r: 0.42 }], garden: [{ x: -3.75, z: -2.6, r: 0.45 }, { x: 3.7, z: -2.7, r: 0.95 }], mango: [{ x: -2.5, z: -1.75, r: 0.6 }, { ...LANDS, r: 0.42, low: true }], river: [], path: [], shore: [], underwater: [], rocks: [], oldtree: [{ x: 4.8, z: -0.35, r: 1.15 }], // and nobody stands where the mango comes down
 };
 const WALLS: Partial<Record<SetKey, [number, number, number][]>> = { room: [[1, 0, -3.3], [-1, 0, -3.3], [0, 1, -2.4]] }; // nx, nz, least distance along it
 

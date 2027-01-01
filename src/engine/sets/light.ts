@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { DESIGNS } from '../cast';
 import { beamsAt, fall, longShadows, SUN } from '../light';
+import { skyAt } from '../toys';
 import type { Pic } from '../orchard';
 import { clamp, lerp, type CharKey, type Scene } from '../types';
 import { paper } from './life';
@@ -28,7 +29,7 @@ export class Sunlight {
     const u = this.cover.material.uniforms; u.dot.value.set((0.0022 * h) / w, 0.0022); u.strong.value = 0.44 * strong;
   }
   update(scene: Scene, t: number, cam: THREE.PerspectiveCamera, pic: Pic | undefined, who: { char: CharKey; x: number; z: number }[], w: number, h: number) {
-    const on = pic ? longShadows(scene, t) : 0, at = SUN[scene.set]; this.back.used = false; for (const m of this.parts) m.visible = on > 0.01; if (!on || !pic || !at) { this.back.mesh.visible = false; return; }
+    const long = pic ? longShadows(scene, t) : 0, at = SUN[scene.set], on = Math.max(long, pic && at && scene.things?.some(q => q.kind === 'sunshine') ? 1 - 0.85 * skyAt(scene, t).cloud : 0); this.back.used = false; for (const m of this.parts) m.visible = on > 0.01; if (!on || !pic || !at) { this.back.mesh.visible = false; return; } // 'sunshine': the sun is seen, without long shadows
     const k = (pic.far + AWAY) / pic.far / pic.s, eye = (pic.floor - pic.sky) / pic.s, pulse = 1 + 0.025 * sin(t * 1.7);
     this.parts.forEach((m, i) => { m.position.set((at[0] - pic.x) * k, eye + (pic.sky - at[1]) * k, -AWAY); m.scale.setScalar([4.6, 2.7, 2.7][i] * pic.s * k * (i === 1 ? pulse : 1)); m.rotation.z = i === 1 ? -t * 0.09 : 0; m.material.opacity = on; });
     for (const q of scene.things ?? []) if (q.kind === 'sunbeams') this.beams(scene, q, t, cam, who, w, h, on, this.parts[2].position);

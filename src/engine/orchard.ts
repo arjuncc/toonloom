@@ -6,12 +6,14 @@ import { RIVER } from './river';
 /** A place that is one big picture. w, h: its size in dots; x: the dot of x = 0; floor: the dot row of the grass at z = 0; sky: the horizon; s: dots per cat-length at z = 0. The eye is `far` cat-lengths away. */
 export interface Pic { w: number; h: number; x: number; floor: number; sky: number; s: number; far: number }
 /** The picture of a place, if it is one. */
-export const picOf = (set: SetKey): Pic | undefined => (set === 'mango' ? PIC : set === 'river' ? RIVER : set === 'path' ? PATHWAY : set === 'oldtree' ? OLDTREE : set === 'shore' ? SHORE : set === 'underwater' ? UNDERWATER : undefined);
+export const picOf = (set: SetKey): Pic | undefined => (set === 'mango' ? PIC : set === 'river' ? RIVER : set === 'path' ? PATHWAY : set === 'oldtree' ? OLDTREE : set === 'shore' ? SHORE : set === 'underwater' ? UNDERWATER : set === 'rocks' ? ROCKS : undefined);
 /** The garden path and the old tree: put together from the garden and the river (data/episodes/mazhavillu/places.js). */
 export const PATHWAY: Pic = { w: 2530, h: 1650, x: 1265, floor: 1060, sky: 617, s: 150, far: 10 }, OLDTREE: Pic = { w: 2530, h: 2032, x: 1265, floor: 1250, sky: 760, s: 160, far: 10 };
 
 /** The sandy bank of the quiet river, and the bottom of it (ref-img/backgrounds/river.png and underwater.png, without their right edge). */
 export const SHORE: Pic = { w: 2500, h: 1512, x: 1350, floor: 1400, sky: 718, s: 130, far: 10 }, UNDERWATER: Pic = { w: 2500, h: 1512, x: 1370, floor: 1400, sky: 930, s: 210, far: 10 };
+/** The rocky hill beside the garden, where the echo lives (data/episodes/dhwani/place.js): the friends stand left of it. */
+export const ROCKS: Pic = { w: 2240, h: 2030, x: 710, floor: 1410, sky: 997, s: 150, far: 10 };
 
 /** The picture (the garden as it was given, with more grass painted below it so that there is room under the friends for the words): its size in dots, the dot of x = 0, the dot row of the grass at z = 0, the horizon, and dots per cat-length at z = 0. The eye is 10 cat-lengths away. */
 export const PIC: Pic = { w: 2688, h: 2032, x: 860, floor: 1250, sky: 760, s: 160, far: 10 }, EYE = (PIC.floor - PIC.sky) / PIC.s;

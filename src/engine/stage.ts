@@ -15,6 +15,14 @@ import { Brook, flutterTalk } from './sets/brook';
 import { daylight, Life, stages } from './sets/life';
 import { Shine } from './sets/shine';
 import { Pond } from './sets/pond';
+import { echoes } from './sets/echo';
+import { evening, fireflies } from './sets/firefly';
+import { Floating } from './sets/float';
+import { above, flying, Paint } from './sets/paint';
+import { Seats } from './sets/seat';
+import { Water } from './sets/water';
+import { Breezes } from './sets/breeze';
+import { Hollows } from './sets/hollow';
 import { Sunlight } from './sets/light';
 import { fall, longShadows } from './light';
 import { paleAt, skyAt } from './toys';
@@ -30,7 +38,7 @@ export class Stage {
   private sun = new THREE.DirectionalLight(); private fill = new THREE.HemisphereLight();
   private set?: SetView; private setKey?: SetKey;
   private pool = new Map<CharKey, Puppet[]>(); private onStage: { id: string; c: Puppet }[] = [];
-  private things = new Things(); private toys = new Toys(); private brook = new Brook(); private life = new Life(); private sunlight = new Sunlight(); private shine = new Shine(); private pond = new Pond(); private now?: { scene: Scene; t: number; half: number };
+  private things = new Things(); private toys = new Toys(); private brook = new Brook(); private life = new Life(); private sunlight = new Sunlight(); private shine = new Shine(); private pond = new Pond(); private paint = new Paint(); private seats = new Seats(); private water = new Water(); private floating = new Floating(); private breezes = new Breezes(); private hollows = new Hollows(); private now?: { scene: Scene; t: number; half: number };
   private w = 0; private h = 0;
 
   constructor() {
@@ -38,7 +46,7 @@ export class Stage {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    this.scene.add(this.things.group, this.toys.group, this.brook.group, this.life.group, this.sunlight.group, this.shine.group, this.pond.group);
+    this.scene.add(this.things.group, this.toys.group, this.brook.group, this.life.group, this.sunlight.group, this.shine.group, this.pond.group, this.paint.group, this.seats.group, this.water.group, this.floating.group, this.breezes.group, this.hollows.group);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.034; this.sun.shadow.radius = 5;
     Object.assign(this.sun.shadow.camera, { left: -8.5, right: 8.5, top: 7, bottom: -5, near: 0.5, far: 30 });
     this.scene.add(this.sun, this.sun.target, this.fill);
@@ -76,7 +84,7 @@ export class Stage {
     const long = pic ? longShadows(scene, local) : 0, F = fall(scene.set), d = long ? [-F.x, 1, -F.z].map(v => (v * 9.5) / Math.hypot(F.x, 1, F.z)) as [number, number, number] : this.set!.sun.dir; this.sun.position.set(...d).multiplyScalar(1.4); // things that throw a shadow of the old kind throw it the same way
     this.sunlight.update(scene, local, this.camera, pic, all_.map(({ char, s }) => ({ char, x: s.x, z: s.z })), this.w, this.h);
     this.pond.update(scene, local, tint, this.camera, this.w, this.h, loud, p.cues, t);
-    this.shine.update(scene, local, tint, this.camera, all_, this.w, this.h);
+    this.shine.update(scene, local, tint, this.camera, all_, this.w, this.h); this.paint.update(scene, local, tint, this.camera.position); this.seats.update(scene, local, tint); this.water.update(scene, local, tint, this.camera.position); this.floating.update(scene, local, tint, this.camera.position); this.breezes.update(scene, local, tint, this.camera.position); this.hollows.update(scene, local, tint);
     for (const { c } of this.onStage) if (c instanceof FlatCharacter) { c.long = long; c.falls = F; }
     for (const { c } of this.onStage) if (c instanceof FlatCharacter) c.face(this.camera, this.h, scene.set === 'room' ? 0xf2e3d2 : tint, drawn);
     this.sunlight.shadows(this.renderer, this.camera, this.onStage.flatMap(({ c }) => (long && c instanceof FlatCharacter && c.shade?.visible ? [c.shade] : [])), long, this.w, this.h);
@@ -86,7 +94,7 @@ export class Stage {
   draw(ctx: CanvasRenderingContext2D, p: Project, t: number, loud?: Loudness, free?: CameraState, fades = true): CameraState {
     const { width: w, height: h } = ctx.canvas; this.resize(w, h);
     const cam = this.render(p, t, loud, free);
-    ctx.globalAlpha = 1; ctx.drawImage(this.renderer.domElement, 0, 0, w, h); this.weather(ctx, t); const n = this.now!, pale = paleAt(n.scene, n.t), show = n.scene.things?.find(q => q.kind === 'lifecycle'); daylight(ctx, n.scene, n.t); if (show && !free) stages(ctx, n.t - (show.show?.start ?? 0), show.show?.sec ?? n.scene.duration, t); if (pale > 0.004) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = pale; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } if (n.scene.dream) dream(ctx); if (n.scene.title && n.t > n.scene.title.start) lettering(ctx, n.scene.title.text, n.t - n.scene.title.start);
+    ctx.globalAlpha = 1; ctx.drawImage(this.renderer.domElement, 0, 0, w, h); this.weather(ctx, t); const n = this.now!, pale = paleAt(n.scene, n.t), show = n.scene.things?.find(q => q.kind === 'lifecycle'); const v = new THREE.Vector3(), at = (x: number, y: number, z: number): [number, number] => { v.set(x, y, z).project(this.camera); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; }; daylight(ctx, n.scene, n.t); evening(ctx, n.scene, n.t, at, picOf(n.scene.set)); fireflies(ctx, n.scene, n.t, at); echoes(ctx, n.scene, n.t, at); flying(ctx, n.scene, n.t, at); if (!free) above(ctx, n.scene, n.t); if (show && !free) stages(ctx, n.t - (show.show?.start ?? 0), show.show?.sec ?? n.scene.duration, t); if (pale > 0.004) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = pale; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } if (n.scene.dream) dream(ctx); if (n.scene.title && n.t > n.scene.title.start) lettering(ctx, n.scene.title.text, n.t - n.scene.title.start);
     if (!free && fades) { const f = fadeAt(p, t); if (f > 0) { ctx.fillStyle = `rgba(0,0,0,${f})`; ctx.fillRect(0, 0, w, h); } }
     if (!p.hideSubtitles) subtitles(ctx, p, t);
     return cam;

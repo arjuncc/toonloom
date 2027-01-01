@@ -11,6 +11,7 @@ import type { Pose } from './pose';
 import { clamp, lerp, smooth } from './types';
 import { GROUND, INK, K, MIDDLE, SKINS, area, dress, dim, ink, inside, trace, type P, type Pen } from './flatpen';
 import { boxBack, boxFront, wool } from './flatprops';
+import { dab, DEEPS, hueOf, PAINTS } from './paint';
 
 const { sin, cos, abs, max, min, hypot, atan2, sign, PI } = Math, DEG = PI / 180;
 export type V3 = [number, number, number];
@@ -115,7 +116,7 @@ function drawWing(c: Pen, w: Wing) {
 const TILT = 0.36, TOES: [number, number][] = [[58, 86], [6, 96], [-46, 84], [182, 40]]; // degrees from straight ahead, and length
 interface Leg { hip: V3; top: V3; hock: V3; foot: V3; tip: V3[]; front: boolean }
 const low = (p: V3): P => [p[0], -p[1] + p[2] * TILT * smooth(1 - (p[1] - 6) / 90)]; // the grass is seen a little from above
-function drawLeg(c: Pen, l: Leg) {
+function drawLeg(c: Pen, l: Leg, paint = 0) {
   const e0 = low(l.top), a = low(l.hock), b = low(l.foot), dx = b[0] - a[0], dy = b[1] - a[1], n = hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n, bits: (() => void)[] = [() => { c.moveTo(a[0] + nx * 12, a[1] + ny * 12); c.lineTo(b[0] + nx * 11, b[1] + ny * 11); c.lineTo(b[0] - nx * 11, b[1] - ny * 11); c.lineTo(a[0] - nx * 12, a[1] - ny * 12); c.closePath(); }, () => c.arc(b[0], b[1], 12, 0, 7), () => c.arc(a[0], a[1], 12.5, 0, 7), () => { const ux = a[0] - e0[0], uy = a[1] - e0[1], ul = hypot(ux, uy) || 1, vx = (-uy / ul) * 12.5, vy = (ux / ul) * 12.5; c.moveTo(e0[0] + vx, e0[1] + vy); c.lineTo(a[0] + vx, a[1] + vy); c.lineTo(a[0] - vx, a[1] - vy); c.lineTo(e0[0] - vx, e0[1] - vy); c.closePath(); }], shank = (then: () => void) => { for (const p of bits) { c.beginPath(); p(); then(); } };
   const order = [3, 0, 1, 2].sort((i, j) => l.tip[i][2] - l.tip[j][2]), toe = (i: number) => { const e = low(l.tip[i]), ex = e[0] - b[0], ey = e[1] - b[1], m = hypot(ex, ey) || 1, k = min(1, m / 40), px = -ey / m, py = ex / m, w = (i === 3 ? 8.5 : 10.5) * (0.75 + 0.25 * k), q = (t: number, s: number): P => [b[0] + ex * t + px * s * w, b[1] + ey * t + py * s * w]; return [q(-0.02, 1), q(0.5, 1.02), q(0.86, 0.95), q(1.0, 0.45), q(1.0, -0.45), q(0.86, -0.95), q(0.5, -1.02), q(-0.02, -1)] as P[]; };
   c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = LW * 1.75; shank(() => c.stroke());
@@ -123,6 +124,7 @@ function drawLeg(c: Pen, l: Leg) {
   for (const i of order) { const p = toe(i); c.beginPath(); trace(c, p, true); c.lineWidth = LW * 0.6; c.stroke(); c.fillStyle = LEG; c.fill(); inside(c, () => trace(c, p, true), () => { c.beginPath(); trace(c, p.map(q => [q[0] - 1.5, q[1] - 5, q[2]] as P), true); c.fillStyle = 'rgb(252,174,80)'; c.fill(); }); }
   c.fillStyle = LEG; shank(() => c.fill());
   inside(c, bits[0], () => { c.beginPath(); c.moveTo(a[0] + abs(nx) * 3, a[1] - 20); c.lineTo(b[0] + abs(nx) * 3, b[1] + 3); c.lineTo(b[0] + 30, b[1] + 3); c.lineTo(a[0] + 30, a[1] - 20); c.closePath(); c.fillStyle = LEG2; c.globalAlpha *= 0.55; c.fill(); });
+  const wet = hueOf(paint); if (wet) for (const i of order) { const p = toe(i); inside(c, () => trace(c, p, true), () => { c.beginPath(); trace(c, p, true); c.fillStyle = PAINTS[wet]; c.fill(); c.strokeStyle = DEEPS[wet]; c.lineWidth = 2.4; c.stroke(); }); } // the toes have been in the paint
   for (const t of [0.32, 0.5, 0.68]) { const x = a[0] + dx * t, y = a[1] + dy * t; ink(c, [[x - nx * 8, y - ny * 8], [x + (dx / n) * 2.5, y + (dy / n) * 2.5], [x + nx * 5, y + ny * 5]], 2.6, 0.3, 0.3, LEG2); }
 }
 /** Where the joint is that points back: between the hip and the foot. */
@@ -151,7 +153,7 @@ function eye(c: Pen, o: Pose, s: number, k: number) { // s: 1 Kunju's left eye; 
 const EYE = 28;
 /** Beak: the upper half stays, the lower jaw swings from the corners. Mouth numbers as for Minnu. */
 function beak(c: Pen, o: Pose, m: Mat, h: V3) {
-  const open = clamp(o.mouth, 0, 1), round = clamp(o.mRound, 0, 1), wide = clamp(o.mWide, 0, 1), glad = clamp(o.smile, -1, 1), w = 48 * (1 - 0.42 * round) * (1 + 0.1 * wide), jaw = 0.78 * open * (1 - 0.12 * round), cy = -55 + 5 * max(0, glad) - 7 * max(0, -glad) * (1 - open), q = (x: number, y: number, z: number): P => flat(at(m, h, [x, y, z]));
+  const open = clamp(o.mouth, 0, 1), round = clamp(o.mRound, 0, 1), wide = clamp(o.mWide, 0, 1), glad = clamp(o.smile, -1, 1), w = 48 * (1 - 0.42 * round) * (1 + 0.1 * wide), jaw = (0.78 + 0.42 * clamp(o.gape, 0, 1)) * open * (1 - 0.12 * round), cy = -55 + 5 * max(0, glad) - 7 * max(0, -glad) * (1 - open), q = (x: number, y: number, z: number): P => flat(at(m, h, [x, y, z]));
   const swing = (x: number, y: number, z: number): P => { const a = z - 124, b = y - cy; return q(x, cy + b * cos(jaw) - a * sin(jaw), 124 + a * cos(jaw) + b * sin(jaw)); };
   const hull = (p: P[]) => { const s = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (l: P[]) => { const r: P[] = []; for (const v of l) { while (r.length > 1 && (r[r.length - 1][0] - r[r.length - 2][0]) * (v[1] - r[r.length - 2][1]) - (r[r.length - 1][1] - r[r.length - 2][1]) * (v[0] - r[r.length - 2][0]) <= 0) r.pop(); r.push(v); } r.pop(); return r; }; return [...half(s), ...half(s.reverse())]; };
   const soft = (p: P[], r = 5) => { const n = p.length; for (let i = 0; i < n; i++) { const a = p[(i + n - 1) % n], b = p[i], d = p[(i + 1) % n], s = min(r, hypot(b[0] - a[0], b[1] - a[1]) / 2), e = min(r, hypot(d[0] - b[0], d[1] - b[1]) / 2), l = hypot(b[0] - a[0], b[1] - a[1]) || 1, g = hypot(d[0] - b[0], d[1] - b[1]) || 1, p1 = [b[0] + ((a[0] - b[0]) * s) / l, b[1] + ((a[1] - b[1]) * s) / l], p2 = [b[0] + ((d[0] - b[0]) * e) / g, b[1] + ((d[1] - b[1]) * e) / g]; if (i) c.lineTo(p1[0], p1[1]); else c.moveTo(p1[0], p1[1]); c.quadraticCurveTo(b[0], b[1], p2[0], p2[1]); } c.closePath(); };
@@ -162,6 +164,7 @@ function beak(c: Pen, o: Pose, m: Mat, h: V3) {
   if (open > 0.05) { c.beginPath(); soft(hole, 9); c.fillStyle = 'rgb(112,40,30)'; c.fill(); inside(c, () => soft(hole, 9), () => { const t = swing(0, -70, 160), up = o.mTongue * 13, l = q(0, -66, 172); c.beginPath(); c.ellipse(lerp(t[0], l[0], 0.12), t[1] + 3 - up, w * 0.52 * max(0.5, abs(m.X[0])), 13 + 3 * o.mTongue, 0, 0, 7); c.fillStyle = 'rgb(226,116,104)'; c.fill(); if (o.mTeeth > 0.05) { const a = q(-w, cy - 6, 124), b = q(w, cy - 6, 124), z = q(0, -78, long - 14); c.strokeStyle = '#fffdf6'; c.lineWidth = 15 * o.mTeeth; c.beginPath(); trace(c, [a, z, b]); c.stroke(); } }); c.beginPath(); soft(hole, 9); c.lineWidth = LW * 0.55; c.stroke(); }
   c.lineWidth = LW * 1.7; c.beginPath(); soft(upper, 7); c.stroke(); const g = c.createLinearGradient(0, min(...upper.map(p => p[1])), 0, max(...upper.map(p => p[1]))); g.addColorStop(0, 'rgb(255,186,92)'); g.addColorStop(0.6, BEAK); g.addColorStop(1, 'rgb(243,148,54)'); c.fillStyle = g; c.fill();
   const r1 = q(-3, -28, 178), r2 = q(-3, -50, 198); c.lineCap = 'round'; ink(c, [r1, q(-4, -38, 190), r2], 5, 0.4, 0.4, 'rgba(255,226,160,.9)');
+  const spot = hueOf(o.dab); if (spot) { const p = q(0, -36, 188); dab(c, p[0], p[1], 7.5, spot); }
   for (const s of [-1, 1]) { const n = dot([m.X[2], m.Y[2], m.Z[2]], [s * 0.6, 0.3, 0.74]); if (n > 0.2) { const p = q(s * 12.5, -40, 170); c.beginPath(); c.ellipse(p[0], p[1], 2.2, 3, 0, 0, 7); c.fillStyle = INK; c.fill(); } }
 }
 
@@ -196,7 +199,7 @@ export function drawChick(c: Pen, o: Pose, t: number, view: number, butterfly?: 
     const mid = hockOf(hip, put, [-m.Z[0], -m.Z[1], -m.Z[2]], 54, 62); return { hip, top: mixV(hip, mid, 0.55), hock: mid, foot: put, tip, front: put[2] - hips[2] > 60 && put[1] > hips[1] - 95 && sit > 0.4 };
   }).sort((a, b) => a.foot[2] - b.foot[2]);
   const boxed = o.box > 0.3; if (boxed) { c.save(); c.beginPath(); c.rect(-900, -1200, 1800, 1190); c.clip(); } // nothing shows under the box
-  if (!boxed) for (const l of legs) if (!l.front) drawLeg(c, l);
+  if (!boxed) for (const l of legs) if (!l.front) drawLeg(c, l, o.paint);
 
   const wings = [1, -1].map(s => { const f = s > 0 ? 'fl' : 'fr'; return wing(m, hips, s, { open: o[f + 'x'], up: o[f + 'y'], ahead: o[f + 'z'], bend: o[f + 'p'] }); });
   // the tail tuft
@@ -222,7 +225,7 @@ export function drawChick(c: Pen, o: Pose, t: number, view: number, butterfly?: 
       for (const s of [1, -1]) {
         const near_ = s * f[0] < 0; if (!front && !near_) continue; const az = (EYE + (near_ ? 31 * k : 0)) * DEG * s, q = slice(HEAD, -3), spot: V3 = at(headM, head, [q[1] * sin(az) * 0.99, -4, q[2] * cos(az) * 0.99]);
         if (o.blush > 0.03) { const b = slice(HEAD, -62), z = az * 1.32; onSkin(c, headM, at(headM, head, [b[1] * sin(z), -62, b[2] * cos(z)]), z, -0.3, () => { const g = c.createRadialGradient(0, 0, 2, 0, 0, 30); g.addColorStop(0, 'rgba(250,140,110,.62)'); g.addColorStop(1, 'rgba(250,140,110,0)'); c.globalAlpha *= clamp(o.blush, 0, 1); c.fillStyle = g; c.fillRect(-32, -32, 64, 64); }); }
-        onSkin(c, headM, spot, az, 0, () => eye(c, { ...o, lookX: o.lookX }, s, near_ ? k : 0), 0.08);
+        onSkin(c, headM, spot, az, 0, () => eye(c, { ...o, lookX: o.lookX }, s, near_ ? k : 0), near_ ? 0.08 : 0.24); // no thin strip of the far eye
         const r = slice(HEAD, 76), up = 5 * clamp(-o.lid * 3, 0, 1) + 4 * max(0, o.smile * 0.4), bz = az * 1.12; onSkin(c, headM, at(headM, head, [r[1] * sin(bz), 74 + up, r[2] * cos(bz)]), bz, 0.42, () => { const b = o.brow; ink(c, [[s * 19, 11 - 8 * b * -1 * 0 + 9 * max(0, b) - 10 * max(0, -b)], [s * 7, -1 + 1 * b], [s * -15, 3 - 13 * max(0, b) + 13 * max(0, -b)]], 5.6, 0.45, 0.35); }, 0.1);
       }
       if (o.tear > 0.05) for (const s of [1, -1]) { const az = 40 * DEG * s, q = slice(HEAD, -60), d = (t * 0.7 + (s > 0 ? 0.4 : 0)) % 1; onSkin(c, headM, at(headM, head, [q[1] * sin(az), -46 - 60 * d, q[2] * cos(az)]), az, -0.2, () => { c.globalAlpha *= clamp(o.tear, 0, 1) * (1 - d * 0.6); area(c, [[0, -21, 1], [12, 4], [0, 16], [-12, 4]], 'rgb(150,206,244)'); }); }
@@ -238,7 +241,7 @@ export function drawChick(c: Pen, o: Pose, t: number, view: number, butterfly?: 
   // the light fluff on the chest
   for (const [az, y, k, curl] of [[-26, 226, 0.8, 0], [2, 224, 1, 1], [28, 228, 0.8, 0]]) { const s = slice(BODY, y - PIVOT), a = az * DEG; onSkin(c, m, at(m, hips, [s[1] * sin(a), y - PIVOT, (s[2] - s[3]) / 2 + ((s[2] + s[3]) / 2) * cos(a)]), a, 0.12, () => { c.scale(k, k); area(c, [[-16, -26, 1], [-22, 4], [-15, 18, 1], [-9, 4, 1], [-3, 30, 1], [6, 6, 1], [15, 32, 1], [20, 4], [14, -24, 1], [3, -10, 1]], PATCH); if (curl) { ink(c, [[-8, -26], [-20, -8], [-12, 8], [-4, -4]], 3.2, 0.4, 0.4, SOFT); ink(c, [[0, 0], [2, 18], [11, 28], [12, 14]], 3.2, 0.4, 0.4, SOFT); } }, 0.15); }
   if (!tailFirst) tail();
-  if (!boxed) legs.forEach((l, i) => { if (!l.front) return; drawLeg(c, l); if (o.sit * o.lie * smooth(-o.hp * 2.5 - 0.8) > 0.4) { const q = thigh[i]; c.beginPath(); trace(c, q, true); c.fillStyle = FUR; c.fill(); ink(c, q.slice(1, 10).map(p => [...p] as P), LW, 0.3, 0.3); } }); // lying on its back, the fluff at the top of the legs shows
+  if (!boxed) legs.forEach((l, i) => { if (!l.front) return; drawLeg(c, l, o.paint); if (o.sit * o.lie * smooth(-o.hp * 2.5 - 0.8) > 0.4) { const q = thigh[i]; c.beginPath(); trace(c, q, true); c.fillStyle = FUR; c.fill(); ink(c, q.slice(1, 10).map(p => [...p] as P), LW, 0.3, 0.3); } }); // lying on its back, the fluff at the top of the legs shows
   for (const w of wings) if (w.front && !w.over) drawWing(c, w);
   if (!headBack) drawHead();
   for (const w of wings) if (w.over) drawWing(c, w);

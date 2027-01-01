@@ -21,7 +21,7 @@ export const DOOR = { x: -0.45, z: -1.35, y: 1.2, w: 0.62 };
 export function groundHeight(set: SetKey, x: number, z: number): number {
   if (set === 'mango') return onBranch(z) ? branchTop(x) : 0;
   if (set === 'river') return deckHeight(x);
-  if (set === 'room' || set === 'garden' || set === 'shore' || set === 'underwater') return 0;
+  if (set === 'room' || set === 'garden' || set === 'shore' || set === 'underwater' || set === 'rocks') return 0;
   let y = land(x, z);
   if (set === 'meadow') { if (Math.hypot(x - BRANCH.x, z - BRANCH.z) < BRANCH.r) y = Math.max(y, BRANCH.y); }
   else {

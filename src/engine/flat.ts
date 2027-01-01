@@ -10,7 +10,7 @@ import { clamp, lerp, smooth } from './types';
 import { drawChick } from './flatchick';
 import { drawCrow } from './flatcrow';
 import { drawChikku } from './flatchikku';
-import { INK, FUR, STRIPE, WHITE, BEIGE, LIGHT, SHADE, SKIN, SKINS, MINNU, CUBS, MUMS, LINE, K, GROUND, MIDDLE, BOX, ROOMY, dress, mixP, shift, trace, area, points, ink, inside, along, dim, carry, type P, type Pen } from './flatpen';
+import { INK, FUR, STRIPE, WHITE, BEIGE, LIGHT, SHADE, SKIN, SKINS, MINNU, CUBS, MUMS, LINE, K, GROUND, MIDDLE, BOX, ROOMY, dress, mixP, shift, trace, area, points, ink, inside, along, dim, carry, REACH, type P, type Pen } from './flatpen';
 import { HEADS } from './flatheads';
 import { drawSquirrel, tail as brush } from './squirrel';
 import { drawSide, ratio } from './flatside';
@@ -18,6 +18,7 @@ import { drawKitten } from './flatkitten';
 import { drawPup, patches, plume, pupHead, PUP } from './flatpup';
 import { drawTurning } from './pupturn';
 import { drawMum } from './flatmum';
+import { dab, hueOf } from './paint';
 
 const load = (src: string) => new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 /** A head picture in full, half and quarter size, so that small pictures of the character stay smooth. */
@@ -244,6 +245,7 @@ function speaks(c: Pen, o: Pose) {
   const chin = 1055 + Math.max(open, 0.3 * teeth) * 84 + 30 * o.mTongue; if (chin < 1105) ink(c, [[507, chin], [540, chin + 32], [575, chin + 42], [612, chin + 36]], 13, 0.4, 0.4, 'rgb(226,197,173)');
 }
 function mouth(c: Pen, o: Pose) {
+  if (o.gape > 0 && o.mRound < 0.02) { const g = clamp(o.gape, 0, 1); c.save(); c.translate(553, 957); c.scale(1 - 0.02 * g, 1 + 0.38 * g); c.translate(-553, -957); mouth(c, { ...o, gape: 0 } as Pose); c.restore(); return; }
   if (o.mRound > 0.02 || o.mWide > 0.02 || o.mTeeth > 0.02 || o.mTongue > 0.02) return speaks(c, o);
   const open = clamp(o.mouth, 0, 1), sm = clamp(o.smile, -1.1, 1.3), k = lerp(-0.75, 1, clamp((sm + 0.9) / 1.4, 0, 1)), wide = 1 - 0.13 * open + 0.03 * Math.max(0, sm - 0.6), up = -6 * open, X = 553, Y = 963 + up;
   const px = (x: number) => X + (x - X) * wide, py = (y: number) => Y + (y - 963) * k; // k: 1 smiles, below 0 the corners hang
@@ -295,7 +297,7 @@ export function drawHead(c: Pen, o: Pose, t: number, flip: number, plates: HTMLC
   const m = c.getTransform(), size = Math.hypot(m.a, m.b) * 1344, found = plates.filter(p => p.width >= size * 0.95).pop() ?? plates[0], plate = found && turnPlate(found, side);
   const at = (x: number, thin: number, draw: () => void) => { c.save(); c.translate(yaw(x, side), 0); c.scale(lerp(1, thin, side), 1); c.translate(-x, 0); draw(); c.restore(); }; // what is painted on the face goes along with it
   if (plate) { // the ears are bent by sliding thin slices of the picture sideways
-    const k = plate.width / 1344, x0 = 18, y0 = 15, W = 1344, H = 1212, EAR = 250, N = 64, over = Math.max(1.5, (1.6 * 1344) / size), back = clamp(o.earP, -0.4, 1), flick = Math.sin(t * 2.3) * 0.03;
+    const k = plate.width / 1344, x0 = 18, y0 = 15, W = 1344, H = 1212, EAR = 250, N = 64, over = Math.max(1.5, (1.6 * 1344) / size), back = clamp(o.earP, -0.95, 1), flick = Math.sin(t * 2.3) * 0.03;
     c.drawImage(plate, 0, EAR * k, W * k, (H - EAR) * k, x0, y0 + EAR, W, H - EAR);
     for (const side of [0, 1]) for (let i = N - 1; i >= 0; i--) { const v = (i / N) * EAR, h = EAR / N, up = (EAR - v) / EAR, out = (side ? 1 : -1) * (back * 95 + flick * 200 + (side ? o.earR : o.earL) * 130) * up * up, drop = back * 85 * up * up, mid = 16, sx = side ? W * 0.5 - mid : 0, next = (EAR - v - h) / EAR, tall = h + back * 85 * (next * next - up * up) + over; c.drawImage(plate, sx * k, v * k, (W / 2 + mid) * k, (h + over) * k, x0 + sx + out, y0 + v + drop, W / 2 + mid, Math.max(tall, 1)); }
   }
@@ -306,6 +308,7 @@ export function drawHead(c: Pen, o: Pose, t: number, flip: number, plates: HTMLC
   at(362, 0.76, () => brow(319, 500 + b * 22, 382, 440 - b * 4, 440, 487 - b * 42)); at(861, 1, () => brow(813, 506 - b * 42, 896, 456 - b * 4, 947, 537 + b * 14));
   at(553, 0.9, () => mouth(c, o));
   if (o.tear > 0.3) for (const [i, x0, y] of [[0, 300, 800], [1, 940, 838]]) { const x = yaw(x0, side); const f = (t * 0.9 + i * 0.45) % 1, s = Math.min(1, f * 5) * o.tear, yy = y + f * f * 330; c.beginPath(); c.moveTo(x, yy - 44 * s); c.bezierCurveTo(x + 34 * s, yy + 4, x + 26 * s, yy + 36 * s, x, yy + 36 * s); c.bezierCurveTo(x - 26 * s, yy + 36 * s, x - 34 * s, yy + 4, x, yy - 44 * s); c.fillStyle = 'rgb(140,208,250)'; c.fill(); c.strokeStyle = 'rgb(70,140,200)'; c.lineWidth = 6; c.stroke(); }
+  const spot = hueOf(o.dab); if (spot) dab(c, yaw(553, side), 826, 27, spot);
   if (o.drop > 0.01 && o.drop < 1.99) { // a raindrop on its way to the nose; there it bursts
     const x = yaw(554, side), v = o.drop; c.save(); c.translate(x, v < 1 ? lerp(-260, 830, v) : 850); c.scale(1.9, 1.9); if (v < 1) { c.beginPath(); c.moveTo(0, -78); c.bezierCurveTo(10, -44, 38, -20, 38, 8); c.arc(0, 8, 38, 0, Math.PI); c.bezierCurveTo(-38, -20, -10, -44, 0, -78); c.closePath(); c.fillStyle = 'rgb(130,206,246)'; c.fill(); c.strokeStyle = 'rgb(44,112,170)'; c.lineWidth = 8; c.stroke(); c.beginPath(); c.ellipse(-13, 6, 8, 14, 0.3, 0, 7); c.fillStyle = '#fff'; c.fill(); }
     else { const q = v - 1; c.globalAlpha *= 1 - smooth((q - 0.6) / 0.4); for (let n = 0; n < 7; n++) { const a = Math.PI + (n / 6) * Math.PI, d = 46 + 110 * q; c.beginPath(); c.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.9 + 190 * q * q, 17 - 5 * q, 22 - 6 * q, a + Math.PI / 2, 0, 7); c.fillStyle = 'rgb(130,206,246)'; c.fill(); c.strokeStyle = 'rgb(44,112,170)'; c.lineWidth = 7; c.stroke(); } } c.restore();
@@ -374,6 +377,12 @@ export function facePicture(c: Pen, key: string, o: Pose, t: number, turned: boo
   const face = pose({ mouth: o.mouth, mRound: o.mRound, mWide: o.mWide, mTeeth: o.mTeeth, mTongue: o.mTongue, lid: Math.min(o.lid, 0.15), squint: o.squint, smile: Math.max(0.4, o.smile), brow: Math.max(0.25, o.brow), headR: 0.08 * Math.sin(t * 2.6) + (turned ? -0.1 : 0.1) }), round = ROUND[key], [x, y, r] = round ? [0, key === 'kakkachan' ? 1.0 : 0.98, key === 'kunju' ? 0.36 : 0.33] : [0.47, 1.06, 0.46], flip = turned ? 1 : -1;
   c.save(); c.scale(1 / (r * K), 1 / (r * K)); if (!round) c.scale(flip, 1); c.translate(-MIDDLE + (round ? 0 : x * K), -GROUND + y * K); if (round) round(c, face, t, 0); else drawFlat(c, face, t, flip, key as FlatKey); c.restore();
 }
+/** Chikku in the clay pot: cut off at its mouth, and a little smaller, for he is further in (hollow.ts). */
+function inPot(c: Pen, o: Pose) {
+  const x = MIDDLE + o.holeX * K, y = GROUND - o.holeY * K, a = o.holeA * K, b = o.holeB * K;
+  if (o.pot > 1.5) { c.beginPath(); if (o.pot > 2.5) { c.moveTo(x - 4000, y); c.lineTo(x - a, y); c.ellipse(x, y, a, b, 0, Math.PI, 0, true); c.lineTo(x + 4000, y); c.lineTo(x + 4000, y - 5000); c.lineTo(x - 4000, y - 5000); c.closePath(); } else c.ellipse(x, y, a, b, 0, 0, 7); c.clip(); }
+  c.translate(MIDDLE + o.potX * K, GROUND - o.potY * K); c.scale(o.potK, o.potK); c.translate(-MIDDLE, -GROUND);
+}
 export class FlatCharacter {
   root = new THREE.Group();
   private canvas = document.createElement('canvas'); private pen = this.canvas.getContext('2d', { willReadFrequently: true })!;
@@ -400,8 +409,16 @@ export class FlatCharacter {
     const far = Math.max(0.6, Math.hypot(dx, dz, cam.position.y - p.y - 0.8)), need = (page ? (height * this.design.scale) / (2 * page) : (height * this.design.scale) / (2 * far * Math.tan((cam.fov * Math.PI) / 360))) / K, q = [0.25, 0.4, 0.6, 0.85].find(v => v >= need * 1.05) ?? 1.1, B = this.box, w = Math.round(B.w * q), h = Math.round(B.h * q), c = this.pen;
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.map.dispose(); this.map = this.texture(); this.mat.map = this.map; if (this.shade) this.shade.material.uniforms.map.value = this.map; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(q, 0, 0, q, -B.x * q, -B.y * q);
-    c.save(); if (o.tilt) { c.translate(MIDDLE, GROUND); c.rotate(-o.tilt * this.flip); c.translate(-MIDDLE, -GROUND); } if (round) round(c, o, this.t, this.view, butterfly); else drawFlat(c, o, this.t, this.flip, this.design.key as FlatKey); c.restore(); this.map.needsUpdate = true;
+    this.reaches(o.rim > 0.74, w, h); c.save(); if (o.tilt) { c.translate(MIDDLE, GROUND); c.rotate(-o.tilt * this.flip); c.translate(-MIDDLE, -GROUND); } if (round) { if (o.pot) inPot(c, o); round(c, o, this.t, this.view, butterfly); } else drawFlat(c, o, this.t, this.flip, this.design.key as FlatKey); c.restore(); this.map.needsUpdate = true; this.reached(tint);
   }
+  /** The arm that goes over the rim of the tub, once more: in front of the water and the coconut, behind the near side of the glass. Its shape is drawn alone; the colours above the shoulder are those of the whole picture. */
+  private arm?: { e: HTMLCanvasElement; pen: Pen; map: THREE.CanvasTexture; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> };
+  private reaches(on: boolean, w: number, h: number) {
+    REACH.on = false; REACH.pen = undefined; if (this.arm) this.arm.mesh.visible = false; if (!on) return; let a = this.arm;
+    if (!a) { const e = document.createElement('canvas'), map = new THREE.CanvasTexture(e); map.colorSpace = THREE.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = map.magFilter = THREE.LinearFilter; const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(this.mesh.geometry, new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, toneMapped: false, fog: false, depthTest: false, depthWrite: false })); mesh.frustumCulled = false; mesh.renderOrder = 1; this.mesh.add(mesh); a = this.arm = { e, pen: e.getContext('2d', { willReadFrequently: true })!, map, mesh }; }
+    if (a.e.width !== w || a.e.height !== h) { a.e.width = w; a.e.height = h; a.map.dispose(); } a.pen.setTransform(1, 0, 0, 1, 0, 0); a.pen.globalAlpha = 1; a.pen.globalCompositeOperation = 'source-over'; a.pen.clearRect(0, 0, w, h); REACH.pen = a.pen;
+  }
+  private reached(tint: number) { const a = this.arm; REACH.pen = undefined; if (!a || !REACH.on) return; const p = a.pen, y = Math.round(clamp(REACH.top, 0, a.e.height)); p.setTransform(1, 0, 0, 1, 0, 0); p.globalAlpha = 1; if (y > 0) { p.globalCompositeOperation = 'source-atop'; p.drawImage(this.canvas, 0, 0, a.e.width, y, 0, 0, a.e.width, y); p.globalCompositeOperation = 'source-over'; } a.map.needsUpdate = true; a.mesh.visible = true; a.mesh.material.color.set(tint); }
   /** The same drawing once more, dark and lying on the grass: it moves, jumps and lifts a paw at the very same moment. */
   private throwShadow() {
     if (!this.long || !this.mesh.visible) { if (this.shade) this.shade.visible = false; return; }
@@ -419,5 +436,5 @@ export class FlatCharacter {
     const xs = at.map(v => v.x), ys = at.map(v => v.y), l = Math.min(...xs), r = Math.max(...xs), b = Math.min(...ys), t = Math.max(...ys), w = (r - l) * 0.3, h = (t - b) * 0.15; return r + w > -1 && l - w < 1 && t + h > -1 && b - h < 1;
   }
   headCentre() { const o = this.pose, s = this.design.scale; if (this.design.key === 'chikku') return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.03 - 0.42 * (o?.quad ?? 0) - 0.25 * (o?.lie ?? 0)) * s, this.root.position.z); if (MUMS.has(this.design.key)) return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.14 - 0.72 * (o?.lie ?? 0) - 0.5 * Math.max(0, o?.dip ?? 0) - 0.06 * (o?.sit ?? 0)) * s, this.root.position.z); if (ROUND[this.design.key]) return new THREE.Vector3(this.root.position.x, this.root.position.y + (0.97 - 0.4 * (o?.lie ?? 0)) * s, this.root.position.z); return new THREE.Vector3(this.root.position.x, this.root.position.y + (1.1 - 0.48 * (o?.lie ?? 0) - 0.4 * (o?.dip ?? 0)) * s, this.root.position.z); }
-  dispose() { this.map.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
+  dispose() { this.arm?.map.dispose(); this.arm?.mesh.material.dispose(); this.map.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
 }

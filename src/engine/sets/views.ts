@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { SetView } from './index';
 import { heavens } from './mango';
-import { OLDTREE, PATHWAY, SHORE, UNDERWATER, type Pic } from '../orchard';
+import { OLDTREE, PATHWAY, ROCKS, SHORE, UNDERWATER, type Pic } from '../orchard';
 import { flow, waters } from './river';
 import { skyAt } from '../toys';
 import { lerp, type Scene } from '../types';
@@ -26,6 +26,6 @@ function build(url: string, PIC: Pic, wet?: 'flows' | 'deep'): View {
   const view: SetView = { group: g, sun: { dir: [-2.2, 7.5, 5.5], color: 0xfff4e0, power: 2.3 }, fill: { sky: 0xffffff, ground: 0xb8d890, power: 1.5 }, env: 0.4, update: t => { if (living) living.uniforms.t.value = t; }, play: (scene: Scene, t: number) => { const s = skyAt(scene, t); paint.color.setRGB(lerp(1, 0.66, s.cloud), lerp(1, 0.72, s.cloud), lerp(1, 0.8, s.cloud)); if (living) (living.uniforms.tint.value as THREE.Color).copy(paint.color); shade.material.opacity = 0.32 * (1 - 0.6 * s.cloud); if (air) { air.visible = s.cloud > 0.005 || s.bow > 0.005; const u = air.material.uniforms; u.cloud.value = s.cloud; u.bow.value = s.bow; u.drift.value = t * 0.006; } } };
   const v = { view, ready }; made.set(url, v); return v;
 }
-export const pathway = () => build('/art/path.jpg', PATHWAY), oldTree = () => build('/art/oldtree.jpg', OLDTREE), shore = () => build('/art/shore.jpg', SHORE, 'flows'), underwater = () => build('/art/underwater.jpg', UNDERWATER, 'deep');
+export const pathway = () => build('/art/path.jpg', PATHWAY), oldTree = () => build('/art/oldtree.jpg', OLDTREE), shore = () => build('/art/shore.jpg', SHORE, 'flows'), underwater = () => build('/art/underwater.jpg', UNDERWATER, 'deep'), rockyHill = () => build('/art/rocks.jpg', ROCKS);
 /** Done when the pictures have arrived. A video must not start before. */
-export const pathReady = () => pathway().ready, oldTreeReady = () => oldTree().ready, shoreReady = () => shore().ready, underwaterReady = () => underwater().ready;
+export const pathReady = () => pathway().ready, oldTreeReady = () => oldTree().ready, shoreReady = () => shore().ready, underwaterReady = () => underwater().ready, rocksReady = () => rockyHill().ready;
