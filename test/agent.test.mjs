@@ -18,11 +18,20 @@ test('the first line of the answer says what the creator has to do', () => {
 test('a story, the creator\u2019s answer, and the same conversation goes on', async () => {
   assert.equal((await brief()).state, null); const p = await tell('A new story'); let j = await until(p.job.id, x => x.state !== 'working');
   assert.equal(j.state, 'story', JSON.stringify(j)); assert.match(j.turns[0].answer.text, /^## മഴ/); assert.equal(j.stage, 'story'); assert.deepEqual(j.steps.map(s => [s.text, s.helper]), [['I begin.', false], ['Begins with the skill minnu-story', false], ['Counts the pictures', true]]);
-  await tell('Yes, make the video', j.id); j = await until(j.id, x => x.turns.length === 2 && x.state !== 'working'); assert.equal(j.state, 'finished'); assert.equal(j.stage, 'video'); assert.equal(j.turns[1].answer.text, 'The video is there. Yes, make the video'); assert.deepEqual(await brief(), { id: j.id, state: 'finished', turn: 2 });
+  await tell('Yes, make the video', j.id); j = await until(j.id, x => x.turns.length === 2 && x.state !== 'working'); assert.equal(j.state, 'finished'); assert.equal(j.stage, 'video'); assert.equal(j.turns[1].answer.text, 'The video is there. Yes, make the video'); assert.deepEqual(await brief(), { id: j.id, state: 'finished', turn: 2, jobs: [{ id: j.id, state: 'finished', turn: 2 }] });
 });
 test('only one at a time, and it can be stopped and go on', async () => {
   const { job } = await tell('WAIT FOR EVER'); await until(job.id, x => x.count === 3); await assert.rejects(tell('Another'), /still working/);
   assert.equal((await stop(job.id)).job.state, 'stopped'); await tell('Go on', job.id); assert.equal((await until(job.id, x => x.state !== 'working')).state, 'finished');
+});
+test('a story can be written beside a video, and keeps away from it', async () => {
+  const asked = (id, n) => fs.readFileSync(path.join(dir, 'agent', id, n + '.txt'), 'utf8'), film = (await tell('WAIT FOR EVER')).job; await until(film.id, x => x.count === 3); assert.equal(film.only, null);
+  await assert.rejects(tell('Another video'), /another episode/); await assert.rejects(tell('More', film.id, 'story'), /still working on this/);
+  const made = (await tell('A new story', undefined, 'story')).job; let j = await until(made.id, x => x.state !== 'working'); assert.equal(j.state, 'story'); assert.equal(j.only, 'story'); assert.match(asked(j.id, 1), /^A note from the app[^]*the story and nothing else[^]*A new story$/);
+  await assert.rejects(tell('Yes, make the video', j.id), /another episode/); await tell('Keep it', j.id, 'story'); j = await until(j.id, x => x.turns.length === 2 && x.state !== 'working'); assert.equal(j.state, 'finished'); assert.equal(j.stage, 'story'); assert.equal(j.turns[1].text, 'Keep it');
+  const slow = (await tell('WAIT FOR EVER', undefined, 'story')).job; await until(slow.id, x => x.count === 3); await assert.rejects(tell('A third', undefined, 'story'), /another story/);
+  assert.deepEqual((await brief()).jobs.filter(x => x.state === 'working').map(x => x.id).sort(), [film.id, slow.id].sort()); assert.equal((await stop(slow.id)).job.state, 'stopped'); assert.equal((await agentPage(film.id)).job.state, 'working'); await stop(film.id);
+  await tell('Now the video', j.id); j = await until(j.id, x => x.turns.length === 3 && x.state !== 'working'); assert.equal(j.stage, 'video'); assert.match(asked(j.id, 3), /no longer holds/);
 });
 test('broken off: says so', async () => { const { job } = await tell('BREAK'); const j = await until(job.id, x => x.state !== 'working'); assert.equal(j.state, 'failed'); assert.match(j.turns[0].failed, /broken off/); });
 test('a new story has a short name until it gets its own', () => { assert.equal(nameFor('Make a new episode. Begin with a new story; think of the idea yourself.\nIn it: Kunju.'), 'New story'); assert.equal(nameFor('Make a new episode. Begin with a new story from this idea: a shell\nIn it: Mittu.'), 'a shell'); });

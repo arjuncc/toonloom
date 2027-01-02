@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './bits';
 import { Flow } from './Brand';
 import { Copy, when } from './Instagram';
+import { go as openRoute } from './route';
 import { Scenes } from './Studio';
 import { ServiceError, type Trouble } from './Trouble';
 
@@ -11,8 +12,8 @@ export interface Board { id: string; file: string; title: string; number: number
 type Part = 'story' | 'voices' | 'scenes' | 'check' | 'title' | 'texts';
 export interface Progress { short: string; id: string | null; name: string | null; number: number | null; done: Record<Part, boolean>; verdict: 'PASS' | 'FAIL' | null; draft: string | null; film: string | null; editable: boolean }
 interface Turn { text: string; at: number; answer: { state: State; about: string; text: string } | null; refused: number; failed: string | null; stopped: boolean }
-export interface Job { id: string; title: string; begun: number; state: State; stage: 'story' | 'video' | 'texts'; turns: Turn[]; steps: { n: number; text: string; kind: 'says' | 'does'; helper: boolean }[]; count: number; sign: number | null; board: Board | null; progress: Progress | null; /** a service that failed; then the state is `error` */ trouble?: Trouble | null }
-export interface Page { job: Job | null; jobs: { id: string; title: string; state: State; trouble?: string | null; at: number }[]; elsewhere: { name: string; at: number; progress: Progress } | null; ready: boolean }
+export interface Job { id: string; title: string; begun: number; state: State; stage: 'story' | 'video' | 'texts'; turns: Turn[]; steps: { n: number; text: string; kind: 'says' | 'does'; helper: boolean }[]; count: number; sign: number | null; /** no more than the story in this turn, so it may run beside a video */ only?: 'story' | null; board: Board | null; progress: Progress | null; /** a service that failed; then the state is `error` */ trouble?: Trouble | null }
+export interface Page { job: Job | null; jobs: { id: string; title: string; state: State; trouble?: string | null; only?: 'story' | null; at: number }[]; elsewhere: { name: string; at: number; progress: Progress } | null; ready: boolean; /** a story can be written beside a video; missing in an older Toonloom that still runs */ side?: boolean }
 
 const PARTS: [Part, string][] = [['voices', 'Voices'], ['scenes', 'Scenes'], ['check', 'Check'], ['title', 'Title'], ['texts', 'Texts']], KNOWN = ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july', 'kakkachan'];
 const ago = (ms: number) => { const m = Math.floor(ms / 60e3); return m < 1 ? 'less than a minute' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -35,9 +36,10 @@ export function Making({ title, p, at, episodes }: { title: string; p: Progress;
   return <div className="work"><Flow now={p.film ? 4 : 3} /><header className="whead"><div><h1>{title}</h1><p>{p.number && `Episode ${p.number}. `}Made in Claude Code, last change {ago(Date.now() - at)} ago. You can watch it here; your answers belong in Claude Code.</p></div></header><Parts done={p.done} verdict={p.verdict} /><div className="split solo"><Monitor p={p} episodes={episodes} /></div></div>;
 }
 
-export function Work({ job, busy, blocked, other, tell, stop, editor, episodes }: { job: Job; busy: boolean; blocked: boolean; other: string | null; tell: (text: string) => Promise<boolean>; stop: () => void; editor: (project?: string) => void; episodes: (file?: string) => void }) {
+/** `blocked`: nothing can be answered now. `aside`: another video is in the making, so only the story can go on. */
+export function Work({ job, busy, blocked, aside, other, tell, stop, editor, episodes }: { job: Job; busy: boolean; blocked: boolean; aside: boolean; other: string | null; tell: (text: string) => Promise<boolean>; stop: () => void; editor: (project?: string) => void; episodes: (file?: string) => void }) {
   const last = job.turns.at(-1)!, p = job.progress, story = job.state === 'story', working = job.state === 'working', done = p?.done ?? { story: job.stage !== 'story', voices: false, scenes: false, check: false, title: false, texts: false };
-  const line = working ? `Working for ${ago(Date.now() - last.at)}.${job.sign && Date.now() - job.sign > 4 * 60e3 ? ` Nothing new for ${ago(Date.now() - job.sign)}; saving or checking a video can take that long.` : ' You can close this page, it goes on.'}` : story ? 'Read the story, then decide.' : job.state === 'finished' ? 'Finished.' : job.state === 'later' ? 'The agent is waiting; there is nothing to decide.' : job.state === 'error' ? 'A service failed, so the agent had to stop. What was made is still there.' : job.state === 'question' ? 'The agent needs your answer.' : job.state === 'stopped' ? 'You stopped the agent. What it made is still there.' : job.state === 'failed' ? 'The work was broken off. What was made is still there.' : 'The agent has answered.';
+  const line = working ? `Working for ${ago(Date.now() - last.at)}.${job.sign && Date.now() - job.sign > 4 * 60e3 ? ` Nothing new for ${ago(Date.now() - job.sign)}; saving or checking a video can take that long.` : ' You can close this page, it goes on.'}` : story ? 'Read the story, then decide.' : job.state === 'finished' ? job.stage === 'story' && !p ? 'The story is finished. Its video is not made yet.' : 'Finished.' : job.state === 'later' ? 'The agent is waiting; there is nothing to decide.' : job.state === 'error' ? 'A service failed, so the agent had to stop. What was made is still there.' : job.state === 'question' ? 'The agent needs your answer.' : job.state === 'stopped' ? 'You stopped the agent. What it made is still there.' : job.state === 'failed' ? 'The work was broken off. What was made is still there.' : 'The agent has answered.';
   const [sure, setSure] = useState(false);
   const asks = !working && !(job.state === 'finished');
   const begun = job.stage !== 'story' || working && /^(Make the video of|Yes, make the video)/.test(last.text), step = job.state === 'finished' ? p || begun ? 4 : 2 : begun ? 3 : story ? 2 : 1;
@@ -56,19 +58,21 @@ export function Work({ job, busy, blocked, other, tell, stop, editor, episodes }
         {!working && job.steps.length > 0 && <details><summary>What the agent did</summary><Steps job={job} /></details>}
         <details><summary>The whole conversation</summary><ol className="before">{job.turns.map((t, i) => <li key={i}><small>You, {when(t.at)}</small><p>{t.text}</p>{t.answer && <><small>Agent</small><Words text={t.answer.text} /></>}</li>)}</ol></details>
       </div>
-      <div className="aside">{asks && <Decide job={job} busy={busy || blocked} blocked={blocked} other={other} tell={tell} />}{!(story || job.stage === 'story') && <Monitor p={p} episodes={episodes} />}{job.state === 'finished' && <Decide job={job} busy={busy || blocked} blocked={blocked} other={null} tell={tell} />}</div>
+      <div className="aside">{asks && <Decide job={job} busy={busy || blocked} blocked={blocked} aside={aside} other={other} tell={tell} />}{!(story || job.stage === 'story') && <Monitor p={p} episodes={episodes} />}{job.state === 'finished' && <Decide job={job} busy={busy || blocked} blocked={blocked} aside={aside} other={null} tell={tell} />}</div>
     </div>
   </div>;
 }
 
 /** What the creator says next. The yes to a story is always pressed or written here, never assumed. */
-function Decide({ job, busy, blocked, other, tell }: { job: Job; busy: boolean; blocked: boolean; other: string | null; tell: (text: string) => Promise<boolean> }) {
+function Decide({ job, busy, blocked, aside, other, tell }: { job: Job; busy: boolean; blocked: boolean; aside: boolean; other: string | null; tell: (text: string) => Promise<boolean> }) {
   const [text, setText] = useState(''), story = job.state === 'story', notes = story && job.board ? notesOf(job.turns.at(-1)!.answer!.text) : '', go = (t: string) => void tell(t).then(ok => { if (ok) setText(''); });
   const title = story ? 'Do you like this story?' : job.state === 'question' ? job.turns.at(-1)?.answer?.about || 'Your answer' : job.state === 'finished' ? 'Something to change?' : job.state === 'said' ? 'Your answer' : job.state === 'error' ? 'Or do something else' : 'Go on?';
   return <aside className="decide"><h2>{title}</h2>
     {notes && <div className="notes"><Words text={notes} /></div>}
-    {story && other && <p className="missed">“{other}” is being made in Claude Code just now. The agent waits with this video until that one is done.</p>}
-    {story && <><button className="primary" disabled={busy} onClick={() => go('Yes, make the video')}><Icon n="video" /> Yes, make the video</button><button disabled={busy} onClick={() => go('I don’t like this story. Write a really different one.')}>Write a different story</button></>}
+    {job.state === 'finished' && job.stage === 'story' && !job.progress && job.board && !job.board.draft && <button className="primary" onClick={() => openRoute('story', job.board!.id)}><Icon n="video" /> Go to its video</button>}
+    {story && aside && !blocked && <p className="missed">Another video is being made just now. If you like this story, keep it: it then waits under “Stories waiting for a video”, and you start its video when the other one is done.</p>}
+    {story && other && !aside && <p className="missed">“{other}” is being made in Claude Code just now. The agent waits with this video until that one is done.</p>}
+    {story && <>{aside ? <button className="primary" disabled={busy} onClick={() => go('Yes, I like this story. Keep it; its video comes later.')}><Icon n="save" /> Yes, keep it for later</button> : <button className="primary" disabled={busy} onClick={() => go('Yes, make the video')}><Icon n="video" /> Yes, make the video</button>}<button disabled={busy} onClick={() => go('I don’t like this story. Write a really different one.')}>Write a different story</button></>}
     {(job.state === 'later' || job.state === 'stopped' || job.state === 'failed') && <button className="primary" disabled={busy} onClick={() => go('Go on from where you stopped.')}>Go on</button>}
     <form onSubmit={e => { e.preventDefault(); if (text.trim() && !busy) go(text); }}><label htmlFor="answer">{story ? 'Or say what should change' : 'Write to the agent'}</label><textarea id="answer" rows={3} maxLength={19000} value={text} onChange={e => setText(e.target.value)} placeholder={story ? 'Kunju should find it, not Minnu' : 'In English or Malayalam'} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form!.requestSubmit(); }} /><button disabled={busy || !text.trim()}>Send</button></form>
     {blocked && <small>The agent is busy with another episode. You can answer when that one is done.</small>}</aside>;

@@ -20,6 +20,10 @@ The creator writes:
 
 `;
 const NEXT = 'The creator answers on the page AI, after your whole last answer was shown to them there. Their own words:\n\n';
+/** One video and one story may be made at the same time. This is what keeps the story away from the video. */
+const ONLY = `A note from the app, not from the creator. It holds for this turn only: do the story and nothing else, because the video of another episode may be in the making at the same time. Use only the skill minnu-story. Write only in storyboard/ (with its drafts). No voices, no drawings, nothing in data/, src/, shared/ or posts/, no server, no Chrome, and do not wait for the other episode. If the creator says yes to the story in this turn, move its file to storyboard/ as minnu-story says and stop there with FINISHED: the story then waits in the studio, and the creator starts its video later. The hand-over is then only the title, the link to the file, and that the video is still to be made.
+
+`, FREE = 'A note from the app, not from the creator: the earlier note "the story and nothing else" no longer holds. What the creator writes now decides.\n\n';
 
 // ---------------------------------------------------------------- what the agent did
 const NAMED = { Read: 'Reads', Edit: 'Changes', Write: 'Writes', NotebookEdit: 'Changes' }, STAGE = { 'minnu-story': 'story', 'minnu-episode': 'video', 'minnu-post': 'texts' };
@@ -110,8 +114,8 @@ async function look(job) {
   const stat = await fsp.stat(logOf(job.id, job.turns.length)).catch(() => null), at = stat?.mtimeMs;
   // A service that failed is not a question: the page shows it as an error, with what the service really answered.
   const trouble = state === 'failed' ? claudeTrouble(now.failed, at) : state === 'question' || state === 'error' ? agentTrouble(now.answer.about, { sure: state === 'error', seen: last.trouble, at }) : null; if (trouble) state = 'error'; else if (state === 'error') state = 'question';
-  const told = turns.flatMap(t => t.answer ? [...t.answer.text.matchAll(/([\w-]+)\.md\b/g)].map(m => m[1]) : []), asked = [...job.turns[0].text.matchAll(/([\w-]+)\.md\b/g)].map(m => m[1]), boards = await stories(), tale = [...asked, ...told].reverse().map(n => boards.find(s => s.id === n)).find(Boolean), short = logs.findLast(l => l.short)?.short;
-  return { board: tale ? board(tale, true) : null, progress: short && there(path.join(EPS, short)) ? await progressOf(short) : null, id: job.id, title: tale?.title ?? job.title, begun: job.turns[0].at, state, stage: logs.findLast(l => l.stage)?.stage ?? 'story', trouble, turns, steps: last.steps.slice(-60), count: last.count, sign: stat?.mtimeMs ?? null };
+  const told = turns.flatMap(t => t.answer ? [...t.answer.text.matchAll(/([\w-]+)\.md\b/g)].map(m => m[1]) : []), asked = [...job.turns[0].text.matchAll(/([\w-]+)\.md\b/g)].map(m => m[1]), boards = await stories(), tale = [...asked, ...told].reverse().map(n => boards.find(s => s.id === n)).find(Boolean), short = logs.findLast((l, i) => l.short && job.turns[i].only !== 'story')?.short;
+  return { board: tale ? board(tale, true) : null, progress: short && there(path.join(EPS, short)) ? await progressOf(short) : null, id: job.id, title: tale?.title ?? job.title, begun: job.turns[0].at, state, stage: logs.findLast((l, i) => l.stage && job.turns[i].only !== 'story')?.stage ?? 'story', only: job.turns.at(-1).only ?? null, trouble, turns, steps: last.steps.slice(-60), count: last.count, sign: stat?.mtimeMs ?? null };
 }
 /** An episode that is being made somewhere else, for example in Claude Code: two at once get in each other's way. */
 async function elsewhere() {
@@ -122,33 +126,38 @@ async function elsewhere() {
 export async function agentPage(id) {
   const jobs = await all(), job = id ? jobs.find(j => j.id === id) : jobs[0]; if (id && !job) throw problem(404, 'This work is not there');
   const shown = job ? await look(job) : null; const other = await elsewhere(), states = await Promise.all(jobs.slice(0, 12).map(j => j.id === shown?.id ? shown : look(j)));
-  return { job: shown, jobs: states.map(j => ({ id: j.id, title: j.title, state: j.state, trouble: j.trouble?.title ?? null, at: j.begun })), elsewhere: other && states.some(j => j.progress?.short === other.name) ? null : other, ready: Boolean(program()) };
+  return { job: shown, jobs: states.map(j => ({ id: j.id, title: j.title, state: j.state, trouble: j.trouble?.title ?? null, only: j.only, at: j.begun })), elsewhere: other && states.some(j => j.progress?.short === other.name) ? null : other, ready: Boolean(program()), side: true };
 }
-export async function brief() { const [job] = await all(); if (!job) return { id: null, state: null, turn: 0 }; const { state } = await look(job); return { id: job.id, state, turn: job.turns.length }; }
+/** The newest work, and the few before it: a story and a video can be in the making together. */
+export async function brief() { const l = await Promise.all((await all()).slice(0, 4).map(async job => ({ id: job.id, state: (await look(job)).state, turn: job.turns.length }))); return { ...(l[0] ?? { id: null, state: null, turn: 0 }), jobs: l }; }
 
 /** A name until the story has one. */
 export const nameFor = t => /think of the idea yourself/.test(t) ? 'New story' : cut(/from this idea: ([^\n]+)/.exec(t)?.[1] ?? t, 70);
 let starting = false;
-async function run(job, text) {
+async function run(job, text, only) {
   const bin = program(); if (!bin) throw problem(503, 'Claude Code was not found on this computer. Install it and sign in once, then try again.');
   const logs = await Promise.all(job.turns.map((_, i) => readLog(logOf(job.id, i + 1)))), known = logs.some(l => l.begun), n = job.turns.length + 1, dir = dirOf(job.id); await fsp.mkdir(dir, { recursive: true });
   // What belongs to another Claude session, and the keys of Toonloom itself, stay out; without the API key the work runs on the sign-in of this computer.
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE$|CLAUDE_PREVIEW|IG_|S3_|TWIN_|ELEVENLABS_|ANTHROPIC_|PORT$)/.test(k)));
   const args = ['-p', '--agent', 'minnu-mittu', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--permission-prompts', 'none', '--strict-mcp-config', '--settings', '{"advisorModel":""}', known ? '--resume' : '--session-id', job.id, ...(process.env.CLAUDE_MODEL ? ['--model', process.env.CLAUDE_MODEL] : [])];
-  const ask = path.join(dir, n + '.txt'); await fsp.writeFile(ask, (known ? NEXT : FIRST) + text);
+  const ask = path.join(dir, n + '.txt'); await fsp.writeFile(ask, (only ? ONLY : job.turns.some(t => t.only) ? FREE : '') + (known ? NEXT : FIRST) + text);
   const io = [fs.openSync(ask, 'r'), fs.openSync(logOf(job.id, n), 'w'), fs.openSync(path.join(dir, n + '.err'), 'w')]; let p;
   try { p = spawn(...(/\.mjs$/.test(bin) ? [process.execPath, [bin, ...args]] : [bin, args]), { cwd: ROOT, env, detached: true, windowsHide: true, stdio: io }); await new Promise((ok, no) => { p.once('spawn', ok); p.once('error', () => no(problem(503, 'Claude Code could not be started.'))); }); } finally { io.forEach(f => fs.closeSync(f)); }
   p.unref(); running.set(job.id, p); p.on('exit', () => running.delete(job.id));
-  job.turns.push({ text, at: Date.now(), pid: p.pid }); await writeJson(jobFile(job.id), job); return agentPage(job.id);
+  job.turns.push({ text, at: Date.now(), pid: p.pid, ...(only ? { only } : {}) }); await writeJson(jobFile(job.id), job); return agentPage(job.id);
 }
 const words = text => { const t = String(text ?? '').trim(); if (!t) throw problem(400, 'Write something first'); if (t.length > 20000) throw problem(400, 'This is too long'); return t; };
-/** Without an id a new conversation, otherwise an answer in the old one. */
-export async function tell(text, id) {
+/** Without an id a new conversation, otherwise an answer in the old one. `only: 'story'`: no more than the story, so it may run beside a video. */
+export async function tell(text, id, wish) {
+  const only = wish === 'story' ? 'story' : undefined;
   const t = words(text); if (starting) throw problem(409, 'The agent is being started already'); starting = true;
   try {
-    const jobs = await all(); for (const j of jobs) if (!(await readLog(logOf(j.id, j.turns.length))).result && await alive(j)) throw problem(409, 'The agent is still working. Wait until it is done, or stop it first.');
-    if (!id) return await run({ id: crypto.randomUUID(), title: nameFor(t), turns: [] }, t);
-    const job = jobs.find(j => j.id === id); if (!job) throw problem(404, 'This work is not there'); return await run(job, t);
+    const jobs = await all(); for (const j of jobs) if (!(await readLog(logOf(j.id, j.turns.length))).result && await alive(j)) {
+      if (j.id === id) throw problem(409, 'The agent is still working on this. Wait until it is done, or stop it first.');
+      if (j.turns.at(-1).only === only) throw problem(409, only ? 'The agent is still working on another story. Wait until it is done, or stop it first.' : 'The agent is still working on another episode. Wait until it is done, or stop it first.');
+    }
+    if (!id) return await run({ id: crypto.randomUUID(), title: nameFor(t), turns: [] }, t, only);
+    const job = jobs.find(j => j.id === id); if (!job) throw problem(404, 'This work is not there'); return await run(job, t, only);
   } finally { starting = false; }
 }
 export async function stop(id) {

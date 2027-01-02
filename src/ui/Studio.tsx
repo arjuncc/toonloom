@@ -30,12 +30,14 @@ export function Studio({ editor }: { editor: (project?: string) => void }) {
   const read = () => { const n = ++asked.current; return api<Page>('agent' + (id ? '/' + id : '')).then(p => { if (n === asked.current) { setPage(p); setError(''); } }, e => { if (n === asked.current) setError(old(e.message)); }); };
   const readHome = () => api<Home>('studio').then(setHome, e => setError(old(e.message)));
   useEffect(() => { void read(); return () => { asked.current++; }; }, [id]); useEffect(() => { main.current?.scrollTo(0, 0); }, [at, one]);
-  const working = page?.jobs.find(j => j.state === 'working') ?? null, pace = working ? 2500 : page?.elsewhere ? 8000 : 15000;
+  const busyJobs = page?.jobs.filter(j => j.state === 'working') ?? [], working = busyJobs[0] ?? null, side = Boolean(page?.side), film = busyJobs.find(j => j.only !== 'story') ?? null, tale = busyJobs.find(j => j.only === 'story') ?? null, pace = working ? 2500 : page?.elsewhere ? 8000 : 15000;
   useEffect(() => { const t = setInterval(() => { if (!document.hidden) void read(); }, pace); return () => clearInterval(t); }, [pace, id]);
   const states = page?.jobs.map(j => j.state).join(); useEffect(() => { void readHome(); }, [home_, states]);
-  const tell = async (text: string, to?: string) => { setBusy(true); try { const p = await api<Page>('agent', 'POST', { text, id: to }); asked.current++; setPage(p); go('work', p.job!.id); return true; } catch (e) { say((e as Error).message, true); return false; } finally { setBusy(false); } };
+  const tell = async (text: string, to?: string, only?: 'story') => { setBusy(true); try { const p = await api<Page>('agent', 'POST', { text, id: to, only }); asked.current++; setPage(p); go('work', p.job!.id); return true; } catch (e) { say((e as Error).message, true); return false; } finally { setBusy(false); } };
   const stop = async (job: string) => { setBusy(true); try { const p = await api<Page>('agent/stop', 'POST', { id: job }); asked.current++; setPage(p); } catch (e) { say((e as Error).message, true); } setBusy(false); };
   const job = id && page?.job?.id === id ? page.job : null, waiting = page?.jobs.find(j => mine(j.state)) ?? null, other = page?.elsewhere ?? null;
+  /** Beside a video only a story can go on, and only one at a time. */
+  const turnOf = (j: Job) => { const taken = Boolean(film && film.id !== j.id), aside = taken && side && j.stage === 'story'; return { aside, blocked: aside ? Boolean(tale && tale.id !== j.id) : taken }; };
   const [dark, switchLook] = useLook();
   return <div className="studio" data-look={dark ? 'dark' : 'light'}>
     <aside className="side">
@@ -44,7 +46,7 @@ export function Studio({ editor }: { editor: (project?: string) => void }) {
       <nav aria-label="Studio"><button className="quiet" aria-label="Episodes" title="Watch the finished episodes" aria-current={at === 'episodes' ? 'page' : undefined} onClick={() => episodes()}><Art n="clapper" s={26} /><span>Episodes</span>{home && <small className="count">{home.films.filter(f => f.number).length}</small>}</button><button className="quiet" aria-label="Scripts" title="Read every story of the show, and add your own" aria-current={at === 'scripts' || at === 'story' ? 'page' : undefined} onClick={() => go('scripts')}><Art n="script" s={26} /><span>Scripts</span></button><button className="quiet" aria-label="Characters" title="Who is in the show, and new characters with pictures and motion references" aria-current={at === 'characters' ? 'page' : undefined} onClick={() => go('characters')}><Face who="minnu" /><span>Characters</span></button><button className="quiet" aria-label="Backgrounds and assets" title="Every background, and the pictures of things for the cartoons" aria-current={at === 'assets' ? 'page' : undefined} onClick={() => go('assets')}><Art n="picture" s={26} /><span>Assets</span></button><button className="quiet" aria-label="Instagram" title="Plan, assess, post, and see how the show is doing" aria-current={at === 'instagram' ? 'page' : undefined} onClick={() => go('instagram')}><Art n="camera" s={26} /><span>Instagram</span></button><button className="quiet" aria-label="YouTube" title="Upload a video to the channel, now or at a planned time" aria-current={at === 'youtube' ? 'page' : undefined} onClick={() => go('youtube')}><Art n="tube" s={26} /><span>YouTube</span></button><button className="quiet" aria-label="Calendar" title="What goes out on which day, on Instagram and YouTube" aria-current={at === 'calendar' ? 'page' : undefined} onClick={() => go('calendar')}><Art n="calendar" s={26} /><span>Calendar</span></button></nav>
       {(other || Boolean(page?.jobs.length)) && <section className="works"><h2>In the studio</h2><ul>
         {other && <li><button className="quiet" aria-current={at === 'making' ? 'page' : undefined} onClick={() => go('making')}><i className="lamp" data-state="working" /><span><b>{other.progress.name ?? other.name}</b><small>Made in Claude Code</small></span></button></li>}
-        {[...page?.jobs ?? []].sort((a, b) => Number(b.state === 'working') - Number(a.state === 'working')).map(j => <li key={j.id}><button className="quiet" aria-current={id === j.id ? 'page' : undefined} onClick={() => go('work', j.id)}><i className="lamp" data-state={j.state} /><span><b>{j.title}</b><small>{HEAD[j.state]}</small></span></button></li>)}</ul></section>}
+        {[...page?.jobs ?? []].sort((a, b) => Number(b.state === 'working') - Number(a.state === 'working')).map(j => <li key={j.id}><button className="quiet" aria-current={id === j.id ? 'page' : undefined} onClick={() => go('work', j.id)}><i className="lamp" data-state={j.state} /><span><b>{j.title}</b><small>{j.state === 'working' && j.only === 'story' ? 'Writing the story' : HEAD[j.state]}</small></span></button></li>)}</ul></section>}
       <span className="space" />
       <button className="quiet lookswitch" role="switch" aria-checked={dark} aria-label="Dark mode" title={dark ? 'Back to the light look' : 'Dark look, easier on the eyes in the evening'} onClick={switchLook}><Icon n="moon" s={20} /><span>Dark mode</span><i className="knob" /></button>
       <button className="toeditor" aria-label="Open the editor" title="The editor with its timeline, characters and camera" onClick={() => editor()}><span>Open the editor</span><Art n="pencil" s={22} /></button>
@@ -55,13 +57,13 @@ export function Studio({ editor }: { editor: (project?: string) => void }) {
         : <div className="start">
           <Flow now={1} />
           {waiting && <button className="callout" data-state={waiting.state} onClick={() => go('work', waiting.id)}><i className="lamp" data-state={waiting.state} /><span><b>{waiting.state === 'error' ? `Service error: ${waiting.trouble ?? 'a service failed'}` : waiting.state === 'story' ? 'A story is ready for you' : 'The agent has a question for you'}</b>{waiting.title}</span><Icon n="right" /></button>}
-          <Composer kinds={home.kinds} ready={page.ready} busy={busy} working={working} open={() => working && go('work', working.id)} go={tell} />
+          <Composer kinds={home.kinds} ready={page.ready} busy={busy} working={side ? tale : working} film={side && !tale ? film : null} open={j => go('work', j)} go={t => tell(t, undefined, 'story')} />
           {home.boards.length > 0 && <section><h2>Stories waiting for a video <Art n="popcorn" s={26} /></h2><Paged id="home-stories" name="Stories waiting for a video" list={home.boards} size={6}>{part => <ul className="tales">{part.map(b => <Tale key={b.id} b={b} />)}</ul>}</Paged></section>}
           {home.films.length > 0 && <section><div className="shead"><h2>Finished episodes</h2><span className="space" /><button className="link" aria-label="See all finished videos" onClick={() => episodes()}>See all <Icon n="right" /></button></div><Strip films={home.films.slice(0, 10)} open={episodes} /></section>}
         </div>
-        : at === 'story' ? <Ready key={one} id={one} busy={busy} working={Boolean(working)} ready={page?.ready ?? false} other={Boolean(other)} make={b => void tell(`Make the video of the storyboard ${b.file}.`)} />
+        : at === 'story' ? <Ready key={one} id={one} busy={busy} working={Boolean(film)} ready={page?.ready ?? false} other={Boolean(other)} make={b => void tell(`Make the video of the storyboard ${b.file}.`)} />
           : at === 'making' ? other ? <Making title={other.progress.name ?? other.name} p={other.progress} at={other.at} episodes={episodes} /> : <p className="none">Nothing is being made in Claude Code just now.</p>
-            : job ? <Work key={job.id} job={job} busy={busy} blocked={Boolean(working && working.id !== job.id)} other={other?.progress.name ?? null} tell={t => tell(t, job.id)} stop={() => void stop(job.id)} editor={editor} episodes={episodes} /> : error ? <Failed text={error} again={() => void read()} /> : <p className="none" role="status">Opening…</p>}
+            : job ? <Work key={job.id} job={job} busy={busy} {...turnOf(job)} other={other?.progress.name ?? null} tell={t => tell(t, job.id, turnOf(job).aside ? 'story' : undefined)} stop={() => void stop(job.id)} editor={editor} episodes={episodes} /> : error ? <Failed text={error} again={() => void read()} /> : <p className="none" role="status">Opening…</p>}
     </main>
   </div>;
 }
@@ -81,7 +83,7 @@ function Strip({ films, open }: { films: Film[]; open: (file: string) => void })
 }
 
 const TIP = 'toonloom.tip.story', kept = () => { try { return localStorage.getItem(TIP) === 'off'; } catch { return false; } };
-function Composer({ kinds, ready, busy, working, open, go }: { kinds: Home['kinds']; ready: boolean; busy: boolean; working: { title: string } | null; open: () => void; go: (text: string) => Promise<boolean> }) {
+function Composer({ kinds, ready, busy, working, film, open, go }: { kinds: Home['kinds']; ready: boolean; busy: boolean; working: { id: string; title: string } | null; film: { id: string; title: string } | null; open: (job: string) => void; go: (text: string) => Promise<boolean> }) {
   const pick = useRef<HTMLInputElement>(null), [over, setOver] = useState(false), [note, setNote] = useState<{ bad: boolean; text: string } | null>(null), [reading, setReading] = useState(false);
   const [idea, setIdea] = useState(''), [who, setWho] = useState<string[]>([]), [kind, setKind] = useState<string | null>(null), off = busy || !ready || Boolean(working), k = kinds.find(x => x.id === kind);
   const box = useRef<HTMLTextAreaElement>(null), [more, setMore] = useState(false), [place, setPlace] = useState(''), [learn, setLearn] = useState(''), [tip, setTip] = useState(() => !kept()), set = [place, learn.trim()].filter(Boolean).length;
@@ -110,7 +112,7 @@ function Composer({ kinds, ready, busy, working, open, go }: { kinds: Home['kind
       <div className="send"><button type="button" disabled={reading} title="A story or storyboard of your own, as an .md or .txt file. You can also drop it here" onClick={() => pick.current!.click()}><Icon n="upload" /> Upload storyboard</button><input ref={pick} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden aria-label="Storyboard file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void take(f); }} /><button type="button" className="sunny" disabled={off} title="The agent thinks of the idea itself. Your friends and settings above still count" onClick={() => send('Make a new episode. Begin with a new story; think of the idea yourself.')}><Art n="dice" /> Surprise me</button><button className="primary" disabled={off}><Art n="rocket" /> Write the story</button></div>
     </div>
     {tip && <p className="tipline"><Art n="bulb" /><span>You see the whole story first. The video is made only after your yes!</span><button type="button" className="icon" aria-label="Hide this tip" title="Hide this tip" onClick={() => { setTip(false); try { localStorage.setItem(TIP, 'off'); } catch { /* it comes back next time */ } }}><Icon n="close" s={14} /></button></p>}
-    {working ? <p className="missed">The agent is busy with “{working.title}”. It makes one episode at a time. <button type="button" className="link" onClick={open}>Watch it work</button></p> : !ready && <p className="missed">Claude Code was not found on this computer. Install it and sign in once, then open Toonloom again.</p>}
+    {working ? <p className="missed">The agent is busy with “{working.title}”. It writes one story at a time. <button type="button" className="link" onClick={() => open(working.id)}>Watch it work</button></p> : film && ready ? <p className="none">The video of “{film.title}” is being made. You can have a new story written meanwhile. <button type="button" className="link" onClick={() => open(film.id)}>Watch the video</button></p> : !ready && <p className="missed">Claude Code was not found on this computer. Install it and sign in once, then open Toonloom again.</p>}
   </form>;
 }
 
@@ -136,12 +138,12 @@ export function Scenes({ board }: { board: Board }) {
 
 /** Says once, wherever one is in the app, that the agent stopped and wants something. */
 export function useAgent(quiet: boolean) {
-  const [state, setState] = useState<State | null>(null), before = useRef<string | null>(null), still = useRef(quiet); still.current = quiet;
+  const [state, setState] = useState<State | null>(null), before = useRef(new Map<string, string>()), still = useRef(quiet); still.current = quiet;
   useEffect(() => {
     let on = true, t = 0; const look = async () => {
       const r = await fetch('/api/agent/brief').catch(() => null); if (!on || r?.status === 404) return; // 404: an older Toonloom is still running
-      const b: { id: string | null; state: State | null; turn: number } | null = r?.ok ? await r.json().catch(() => null) : null; if (!on) return;
-      if (b) { const key = `${b.id} ${b.turn} `; if (before.current === key + 'working' && b.state && b.state !== 'working' && !still.current) say(`Minnu Mittu agent: ${HEAD[b.state].toLowerCase()}. Open the AI studio to see it.`, b.state === 'failed' || b.state === 'error'); before.current = key + b.state; setState(b.state); }
+      const b: { id: string | null; state: State | null; turn: number; jobs?: { id: string; state: State; turn: number }[] } | null = r?.ok ? await r.json().catch(() => null) : null; if (!on) return;
+      if (b) { for (const j of b.jobs ?? (b.id && b.state ? [{ id: b.id, state: b.state, turn: b.turn }] : [])) { if (before.current.get(j.id) === `${j.turn} working` && j.state !== 'working' && !still.current) say(`Minnu Mittu agent: ${HEAD[j.state].toLowerCase()}. Open the AI studio to see it.`, j.state === 'failed' || j.state === 'error'); before.current.set(j.id, `${j.turn} ${j.state}`); } setState(b.state); }
       t = window.setTimeout(look, 8000);
     }; void look(); return () => { on = false; clearTimeout(t); };
   }, []);

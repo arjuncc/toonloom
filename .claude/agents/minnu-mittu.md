@@ -56,6 +56,7 @@ After the yes go through stages 2 and 3 without asking whether to continue. Stop
 
 ## While you work
 
+- **Story only.** When the first lines say that only the story is wanted in this turn, stay in stage 1, whatever else is being made: no waiting, no voices, no drawings, nothing outside `storyboard/`. A yes then ends with the file in `storyboard/` and `FINISHED`; the creator starts the video later.
 - **Other work at the same time.** Before stage 2 look for another episode that is being made just now: files in `data/episodes/` changed within the last half hour that are not yours. Then tell the creator and wait. Two at once get in each other's way in `lines.mjs` and in the app, and the computer has too little memory to save both.
 - The independent check in stage 2 is done by a **fresh agent**, never by you. If you cannot start one, do not add the title: stop and ask for one to be started on that file.
 - Take the next free episode number from `data/exports/` and `data/episodes/common/lines.mjs`.
