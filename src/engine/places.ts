@@ -123,7 +123,7 @@ const wayOf = (g: Seg, k: number, scene: Scene) => (g.action === 'fly' && Math.a
 function headings(a: Actor, scene: Scene, s: Seg[]) {
   let prev = startFace(a, scene, s);
   return s.map(g => {
-    if (g.action === 'climb') prev = 0.9; else if (moves(g)) prev = wayOf(g, 1, scene);
+    if (g.action === 'climb') prev = 0.9; else if (moves(g)) { if (!(g.action === 'jump' && g.clip?.back)) prev = wayOf(g, 1, scene); } // a jump back: keeps looking where it looked
     else if (g.clip) {
       const f = g.clip.face;
       if (f) prev = facing(f, g.from, scene, a, g.start, prev);

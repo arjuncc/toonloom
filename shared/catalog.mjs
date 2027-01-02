@@ -189,6 +189,8 @@ export const ACTIONS = {
   listen: { kind: '2d', only: ['minnu', 'mittu'], near: 'sit', name: 'Lay an ear on it and listen', group: 'Play', dur: 3, words: ['lays an ear', 'puts an ear', 'listens to the shell', 'listens to the pot', 'ചെവി വെച്ച', 'ചെവിയോർ'] },
   inpot: { kind: '2d', only: ['chikku'], near: 'hide', name: 'Hide in the clay pot', group: 'Play', dur: 4, words: ['creeps into the pot', 'hides in the pot', 'hops into the pot', 'കലത്തിൽ കയറി', 'കലത്തിൽ ഒളിച്ച'] },
   popout: { kind: '2d', only: ['chikku'], near: 'surprise', name: 'Look out of the clay pot', group: 'Play', dur: 3, words: ['looks out of the pot', 'pops out of the pot', 'കലത്തിൽ നിന്ന്'] },
+  statue: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'stand', name: 'Stand like a statue', group: 'Perform', dur: 3, words: ['statue', 'stands like a statue', 'freezes', 'does not move', 'സ്റ്റാച്യു', 'അനങ്ങാതെ'] },
+  sneeze: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'yawn', name: 'Sneeze', group: 'Feel', dur: 2.4, words: ['sneezes', 'sneeze', 'achoo', 'ഹാച്ഛീ', 'തുമ്മ'] },
   yawn: { kind: '2d', only: ['minnu', 'mittu', 'kunju', 'chikku', 'malu', 'july'], near: 'stretch', name: 'Yawn', group: 'Feel', dur: 2.4, words: ['yawns', 'yawn', 'yawning', 'opens his mouth wide', 'opens her mouth wide', 'കോട്ടുവാ'] },
   shut: { kind: '2d', only: ['chikku'], near: 'shy', name: 'Hold the mouth shut', group: 'Feel', dur: 2.6, words: ['holds his mouth shut', 'covers his mouth', 'paws over his mouth', 'വാ പൊത്തി'] },
   puffair: { kind: '2d', only: ['minnu', 'mittu', 'chikku', 'malu', 'july'], near: 'look', name: 'Blow air', group: 'Play', dur: 3, words: ['blows at', 'blows air', 'puffs', 'blows on the pinwheel', 'ഊതുന്നു'] },
@@ -240,6 +242,10 @@ export const THINGS = {
   drawstone: { name: 'Wide flat stone to draw on', leafy: false, toy: true, wide: 3.4, tall: 0.6 },
   waterpic: { name: 'Picture drawn with water', leafy: false, toy: true, wide: 1.3, tall: 0.5 },
   waterbowl: { name: 'Coconut shell of water', leafy: false, toy: true, wide: 0.68, tall: 0.4 },
+  touchmenot: { name: 'Touch-me-not (folds its leaves)', leafy: false, toy: true, wide: 1.1, tall: 1 },
+  beanbed: { name: 'Bean that grows into a plant', leafy: false, toy: true, wide: 0.8, tall: 0.7 },
+  sunpatch: { name: 'Sunlight wandering over the grass', leafy: false, toy: true, wide: 2, tall: 0.3 },
+  roundbowl: { name: 'Round glass bowl that makes things look big', leafy: false, toy: true, wide: 1.2, tall: 0.96 },
   treeshade: { name: 'Shade of a tree', leafy: false, toy: true, wide: 2.1, tall: 0.6 },
   sunshine: { name: 'The sun in the sky', leafy: false, toy: true, sets: ['mango', 'path', 'oldtree'], wide: 1, tall: 1 },
   mound: { name: 'Small mound of earth', leafy: false, toy: true, wide: 1.12, tall: 0.6 },
@@ -272,7 +278,7 @@ export const nearest = (action, char, set) => { const a = ACTIONS[action]; retur
 
 /** The weather of a scene in the mango garden. */
 export const SKIES = ['sun', 'evening', 'grey', 'brightening', 'dayspass']; // the other places
-export const WEATHER = { sun: 'Sunny', clouding: 'Clouds come, it starts to rain', rain: 'Light rain', clearing: 'The rain slowly stops', rainbow: 'A rainbow comes out', grey: 'Grey clouds', brightening: 'The grey clouds go away', bow: 'Sunny, with the rainbow', newbow: 'A rainbow appears in the blue sky', dayspass: 'The days go by', evening: 'Evening, with stars' };
+export const WEATHER = { sun: 'Sunny', clouding: 'Clouds come, it starts to rain', rain: 'Light rain', clearing: 'The rain slowly stops', rainbow: 'A rainbow comes out', grey: 'Grey clouds', brightening: 'The grey clouds go away', bow: 'Sunny, with the rainbow', newbow: 'A rainbow appears in the blue sky', dayspass: 'The days go by', evening: 'Evening, with stars', rainsun: 'Rain, sun, rain, sun: some days go by' };
 export const MOODS = { happy: 'Happy', calm: 'Calm', sad: 'Sad', surprised: 'Surprised', puzzled: 'Puzzled', cheeky: 'Cheeky', sleepy: 'Sleepy' };
 export const FRAMINGS = { wide: 'Whole set', group: 'Everyone', full: 'Whole body', medium: 'Half body', close: 'Close-up' };
 export const ANGLES = { front: { name: 'Front', deg: 0 }, frontleft: { name: 'Front left', deg: -38 }, frontright: { name: 'Front right', deg: 38 }, left: { name: 'Left side', deg: -72 }, right: { name: 'Right side', deg: 72 } };

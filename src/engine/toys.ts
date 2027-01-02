@@ -84,6 +84,7 @@ const GREY = 0.68;
 export const paleAt = (scene: Scene, t: number) => (scene.weather === 'grey' || scene.weather === 'brightening' ? 0.34 * (skyAt(scene, t).cloud / GREY) : 0);
 export function skyAt(scene: Scene, t: number): Sky {
   const f = t / scene.duration, w = scene.weather; if (!w || w === 'sun' || w === 'evening' || w === 'dayspass') return { cloud: 0, rain: 0, bow: 0 };
+  if (w === 'rainsun') { const fell = (a: number, b: number) => 1 - smooth((f - a) / (b - a)), rose = (a: number, b: number) => smooth((f - a) / (b - a)); return { cloud: 0.85 * max(fell(0.18, 0.3), rose(0.36, 0.44) * fell(0.56, 0.68)), rain: 0.85 * max(fell(0.16, 0.25), rose(0.42, 0.47) * fell(0.54, 0.61)), bow: 0 }; } // rain, sun, rain, and then sun for good
   if (w === 'clouding') return { cloud: smooth(f / 0.3), rain: 0.8 * smooth((f - 0.3) / 0.45), bow: 0 };
   if (w === 'rain') return { cloud: 1, rain: lerp(0.8, 1, smooth(t / 2)), bow: 0 };
   if (w === 'clearing') return { cloud: lerp(1, 0.4, smooth((f - 0.25) / 0.65)), rain: 1 - smooth((f - 0.02) / 0.5), bow: 0 };
@@ -101,4 +102,4 @@ export function splashesAt(scene: Scene, t: number) {
   for (const a of scene.actors) for (const c of a.clips) if (c.action === 'splash' && t >= c.start) for (let n = floor((t - c.start) / HOP), m = 0; n > 0 && m < 2; n--, m++) { if (n * HOP > c.duration - 0.05) continue; const p = spotAt(a, scene, t); out.push({ ...p, since: t - c.start - n * HOP, seed: n * 3.1 + p.x, size: a.char === 'kunju' ? 0.6 : 1 }); }
   return out;
 }
-export const wet = (scene: Scene) => Boolean(scene.weather && ['clouding', 'rain', 'clearing'].includes(scene.weather));
+export const wet = (scene: Scene) => Boolean(scene.weather && ['clouding', 'rain', 'clearing', 'rainsun'].includes(scene.weather));

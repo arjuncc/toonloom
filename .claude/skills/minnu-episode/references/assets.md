@@ -9,7 +9,7 @@ The user put this folder there on 2026-12-31: "a new asset-imges folder has been
 - Things with a face (cactus, robot, tin frog, piggy bank) are props. As soon as one is to act or speak, it is a new character: ask first.
 - What an episode already shows keeps its look; do not redraw finished things to match a sheet unless the user asks.
 
-`6d` = `Gemini_Generated_Image_6daefed8aa3dad06`, `cc` = `..._cc994ef53c7be137`, `d8` = `..._d88d9854c46c81f8`; the number is the one in brackets, "-" is the file without one.
+`6d` = `Gemini_Generated_Image_6daefed8aa3dad06`, `cc` = `..._cc994ef53c7be137`, `d8` = `..._d88d9854c46c81f8`, `e5` = `..._e5675e483071dc1a`; the number is the one in brackets, "-" is the file without one.
 
 | Sheet | What is on it |
 |---|---|
@@ -24,6 +24,7 @@ The user put this folder there on 2026-12-31: "a new asset-imges folder has been
 | `d8 (2)` cups and kitchen | mugs, chaya glass, clay cup, enamel mug, brass tumbler, child's cup, clay cooking pot (chatti), brass pot (chembu), pickle jar (bharani), kindi, hanging clay pot, tiffin carrier, **small bowl**, steel plate, uruli, **coconut shell bowl (chiratta)**, food box, jar, churner, strainer, mortar, coconut scraper, fruit basket, woven basket |
 | `d8 (3)` outdoor and village | coconut broom, blue watering can, bottle gourd, bamboo ladder, winnowing pan (muram), birdhouse, coconut toy cart, pinwheel, spinning top, palm hat, flute, clay lamp, umbrella, hurricane lamp, coir rope, hand fan (visari), signpost, tool crate, coconuts, basket of mangoes, paper boat, flower pot, wind chime |
 | `d8 -` plants | tulsi, banana plant, fern in a pot, colocasia (chembu), river reeds, orchid, hibiscus (chemparathy), ixora (chethi), **bushy shrub with yellow flowers**, croton, bougainvillea, daisies, riverbank flowers, river grass, water lily (ambal), dandelions, clover, hanging money plant, climbing vine, flowering creepers, dry palm leaf |
+| `e5 -` seeds, play and garden | big brown bean, sprouting bean, bean plant on a stick, bean pod, touch-me-not with open leaves, touch-me-not with folded leaves, touch-me-not flower, flying seed, red lucky seeds (manjadikuru), feather, spider web with dew, lotus leaf with a drop, palm-leaf ball, palm-leaf snake, areca-leaf sled, rope swing, seesaw, building blocks, jackfruit, tender coconut with straw, woven mat and pillow, crescent and full moon, ice cubes, gift box |
 
 ## Already drawn in the app
 
@@ -47,3 +48,12 @@ Things an episode needed that were on no sheet and not in the app. Add to this l
 | Wide flat stone in the grass, seen a little from above, dry and light grey | Episode 18 | drawn new (small ones are on `d8 (1)`) |
 | Pictures drawn with a wet finger on a stone (a fish, a squirrel) | Episode 18 | drawn new as dark wet lines |
 | The sun by itself in the sky | Episode 18 | drawn new |
+| Round glass bowl full of water, one can see through it | Episode 20 | drawn new; it shows what is behind it large |
+| One grain of rice, also held in a paw | Episode 20 | drawn new, very small |
+| Small butterfly without a face, sitting with open and closed wings, and flying | Episode 21 | the app's own small butterfly was used |
+| Touch-me-not leaf half folded, and seen large from near | Episode 22 | drawn between "open" and "folded" of the plant on `e5 -` |
+| Patch of sunlight on the grass | Episode 22 | drawn new, a soft warm light |
+| Small patch of earth: with a hole, closed, and with a green tip looking out | Episode 23 | drawn new, after the mound of earth on `d8 (1)` |
+| Empty brown skin of a bean, also worn as a hat | Episode 23 | drawn new, in the colours of the bean on `e5 -` |
+| A long green leaf held in a paw, with water running off its tip | Episode 23 | drawn new |
+| Sun and rain at the same time | Episode 23 | the app's rain, with the sun left shining |

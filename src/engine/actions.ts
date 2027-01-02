@@ -13,7 +13,7 @@ import { clamp, lerp, smooth, type ActionKey, type Mood } from './types';
 export type Posture = 'stand' | 'sit' | 'lie';
 /** flat: a drawn cat. upright: a drawn animal on two legs, which moves like a biped. */
 export type Plan = 'quad' | 'biped' | 'flat' | 'upright';
-export interface Ctx { u: number; dur: number; t: number; dist: number; seed: number; posture: Posture; plan: Plan; side?: boolean; gap?: number; small?: boolean; pup?: boolean; chick?: boolean; squirrel?: boolean; crow?: boolean; mum?: 'malu' | 'july'; left?: boolean; go?: boolean; begun?: boolean; low?: boolean; stuck?: boolean; /** a coconut floats in the tub in front: over the rim and onto it; for Kunju's flap: it stands on the coconut */ rim?: boolean; open?: boolean; dip?: number; toward?: boolean; part?: 'run' | 'up' | 'top' | 'along' }
+export interface Ctx { bean?: 'admire' | 'dig' | 'drop' | 'pat' | 'pull' | 'pour'; hips?: boolean; u: number; dur: number; t: number; dist: number; seed: number; posture: Posture; plan: Plan; side?: boolean; gap?: number; small?: boolean; pup?: boolean; chick?: boolean; squirrel?: boolean; crow?: boolean; mum?: 'malu' | 'july'; left?: boolean; go?: boolean; begun?: boolean; low?: boolean; stuck?: boolean; /** a coconut floats in the tub in front: over the rim and onto it; for Kunju's flap: it stands on the coconut */ rim?: boolean; open?: boolean; as?: ActionKey; frozen?: number; thaw?: number; wag?: [number, number][]; dip?: number; toward?: boolean; part?: 'run' | 'up' | 'top' | 'along' }
 const seedOf = (c: Ctx) => Math.abs(c.seed * 7.31);
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, floor } = Math;
 const BEAT = 2; // beats per second for dancing and singing
@@ -170,6 +170,7 @@ const raise = (c: Ctx, side: 'l' | 'r', up: number, out: number, fwd: number): P
 export const shakes = (u: number, dur: number) => { const one = (at: number) => smooth((u - at) / 0.08) * (1 - smooth((u - at - dur * 0.22) / (dur * 0.14))); return u < 0 || u > dur ? 0 : one(0.05) + one(dur * 0.52); };
 export function act(a: ActionKey, c: Ctx): Pose {
   const { u, t, dur, plan } = c, q = plan === 'quad' || plan === 'flat', drawn = plan === 'flat' || plan === 'upright', flat = plan === 'flat', b = posture(c), beat = t * BEAT * Math.PI, inOut = smooth(u / 0.3) * smooth((dur - u) / 0.3);
+  if (a === 'hide' && c.squirrel && c.low) return chikkuAct('hide', c);
   if (a === 'hide' || a === 'rustle') { // makes itself small and keeps still, with quick looks to the sides; or shakes what it hides in, twice
     const o: Ctx = { ...c, posture: 'sit' }, own = c.crow ? crowAct('sit', o) : c.chick ? chickAct('sit', o) : c.squirrel ? chikkuAct('sit', o) : c.mum ? mumAct('sit', o) : c.pup ? pupAct('sit', o) : posture(o), k = smooth(u / 0.3), g = sin(t * 1.9 + c.seed), look = smooth(abs(g) * 2.5 - 1) * Math.sign(g), w = a === 'rustle' ? shakes(u, dur) * sin(u * 26) : 0, v = (u - 1.2) % 4, tw = c.squirrel && v > 0 && v < 0.55 ? sin((v / 0.55) * TAU) * sin((v / 0.55) * Math.PI) : 0; // now and then Chikku's tail gives him away
     return add(own, { hy: (c.chick ? -0.01 : -0.05) * k, squash: -0.05 * k, headP: 0.07 * k, headY: (0.16 * look + 0.1 * w), lookX: 0.3 * look * k, earP: 0.35 * k, hx: 0.035 * w, headR: 0.08 * w, smile: 0.35 * k, brow: 0.3 * k, ...(c.squirrel ? { tailF: 0.9 * tw, tailB: 0.35 * Math.abs(tw) } : {}) });
@@ -195,6 +196,18 @@ export function act(a: ActionKey, c: Ctx): Pose {
     const slow = c.low ? 0.35 : min(0.9, dur * 0.36), shutting = c.low ? 0.2 : 0.42, k = (c.begun ? 1 : smooth(u / slow)) * (c.stuck ? 1 : smooth((dur - u) / shutting)), breath = c.begun ? 1 : smooth(u / (slow * 0.8)), fall = c.low ? 0 : smooth((u - dur + shutting) / 0.16) * smooth((dur - u) / 0.1), eyes = c.low ? 0 : (c.begun ? 1 : smooth((u - slow * 0.25) / (slow * 0.5))) * smooth((dur - 0.02 - u) / 0.16), q = sin(u * 30) * k * (c.low ? 0 : 1);
     const lifts = c.chick ? { flop: 0.25 * k } : c.pup ? { flop: c.low ? 0 : 0.18 * k } : { earP: -0.35 * k };
     return add(own, { ...lifts, hy: (0.022 * breath + 0.002 * q) * k, headP: c.low ? -0.1 * k : -0.24 * k + 0.07 * fall, headR: c.low ? 0 : 0.07 * k + 0.004 * q, lid: eyes, squint: 0.1 * eyes, mouth: k, gape: (c.low ? 0.7 : 1) * smooth((k - 0.35) / 0.65), mRound: 0.9 * fall, smile: c.low ? 0 : -0.62 * (c.begun ? 1 : smooth(u / 0.22)) * smooth((dur - u) / 0.25), brow: c.low ? 0 : 0.5 * k, tailS: 0.3 * k });
+  }
+  if (a === 'statue') { // nothing moves, not even the breath: her own pose has one front paw in the air; the others stop in the middle of another movement. Only the tail may swing
+    const on = max(0, u - (c.thaw ?? 1e9)), o: Ctx = { ...c, u: (c.frozen ?? 0.6) + on, t: 0.4 + on, dur: 4, dist: 0, posture: c.posture === 'sit' && !c.as ? 'sit' : 'stand' }, as = c.as ?? (c.small ? undefined : 'stand');
+    const own = as && as !== 'statue' ? act(as, o) : add(c.pup ? pupAct('stand', o) : posture(o), { frz: 0.52, fry: 0.3, frp: 0.1, headP: -0.03 });
+    const g = (c.wag ?? []).reduce((m, [from, long]) => max(m, smooth((u - from) / 0.2) * smooth((from + long - u) / 0.2)), 0), w = sin(u * 9.5) * g;
+    return set(own, { frozen: on > 0 ? 0 : 1, lift: own.lift + (on > 0 ? 0.13 * abs(sin(on * 7.5)) : 0), tailS: 0, tailF: (c.chick ? 1.6 : 0.45) * w, tailP: own.tailP + (c.chick ? 0.45 * (1 + w) * g : 0.85 * w), mouth: 0, zz: 0, note: 0, tick: 0, whoosh: 0, arcs: 0, swish: 0, boing: 0, wag: 0 });
+  }
+  if (a === 'sneeze') { // two little breaths in, the head further back each time and the eyes nearly shut; then it bursts out: the head shoots forward and all paws leave the ground. dip: the second when it bursts
+    const rests = c.posture === 'sit' ? 'sit' : 'stand', own = c.crow ? crowAct(rests, c) : c.chick ? chickAct(rests, c) : c.squirrel ? chikkuAct(rests, c) : c.mum ? mumAct(rests, c) : c.pup ? pupAct(rests, c) : posture(c);
+    const at = c.dip ?? 1.3, one = smooth(u / (at * 0.28)) * (1 - 0.55 * smooth((u - at * 0.34) / (at * 0.14))), two = smooth((u - at * 0.5) / (at * 0.3)), inn = max(0.6 * one, two) * (1 - smooth((u - at + 0.05) / 0.08)), v = u - at, out = smooth((v + 0.03) / 0.07) * (1 - smooth((v - 0.3) / 0.35)), up = v > 0 && v < 0.42 ? sin(Math.PI * (v / 0.42)) : 0, land = v > 0.4 ? Math.exp(-(v - 0.4) * 7) * smooth((v - 0.4) / 0.05) : 0, q = sin(u * 34) * inn;
+    const paw = c.small && rests === 'stand' ? { frz: 0.52 * (c.begun ? 1 - smooth((u - at) / 0.12) : inn) + 0.16 * up, fry: 0.3 * (c.begun ? 1 - smooth((u - at) / 0.12) : inn) + 0.14 * up, flz: 0.18 * up, fly: 0.1 * up, blz: -0.1 * up, brz: -0.07 * up, bly: 0.05 * up, bry: 0.07 * up } : {};
+    return add(own, { ...paw, lift: 0.24 * up, squash: -0.05 * land + 0.02 * inn, hy: -0.03 * land, headP: -0.26 * inn + 0.004 * q + 0.3 * out, headR: 0.05 * inn, dip: c.small ? 0.2 * out : 0, lid: max(0.72 * inn, out, 0.25 * land), squint: 0.9 * out + 0.2 * inn, brow: 0.6 * inn, mouth: max(0.5 * inn, 0.95 * out), gape: 0.25 * out, mRound: 0.5 * inn, smile: -0.7 * inn - 0.3 * out, earP: -0.25 * inn + 0.7 * out, blush: 0.5 * out + 0.3 * smooth(v / 0.5), flop: 0.6 * up, tailS: -0.3 * inn, tailF: 0.35 * out, tailP: 0.2 * up });
   }
   if (a === 'perk' || a === 'nose') { // ears up: it has understood. Nose: stretches the nose towards what it looks at, with two little pushes
     const rests = c.posture === 'sit' ? 'sit' : 'stand', own = c.mum ? mumAct(rests, c) : c.pup ? pupAct(rests, c) : posture(c);
@@ -434,8 +447,9 @@ const MOOD: Record<Mood, Partial<Pose>> = {
   happy: { smile: 0.4, lid: 0.03 }, calm: { smile: -0.2 }, cheeky: { smile: 0.45, brow: -0.35, lid: 0.24, squint: 0.35, headR: 0.09 },
   sad: { smile: -1.35, lid: 0.14, brow: 0.9, earP: 0.6, headP: 0.12, tailP: -0.3 }, surprised: { lid: -0.25, smile: -0.35, earP: -0.2 }, puzzled: { smile: -0.75, brow: 0.6, lid: -0.12, headR: 0.13 }, sleepy: { brow: 0.3, lid: 0.5, smile: -0.2, headP: 0.1, earP: 0.25 },
 };
-export function finish(p: Pose, mood: Mood | undefined, t: number, seed: number, stares = false): Pose {
+export function finish(p: Pose, mood: Mood | undefined, t: number, seed: number, stares = false, frozen = false): Pose {
   const r = mood ? add(p, MOOD[mood]) : { ...p } as Pose;
+  if (frozen) return r; // a statue does not blink
   // blinking, at uneven but repeatable moments
   const slot = 3.1, n = floor((t + seed) / slot), at = 0.4 + 2.2 * (abs(sin(n * 91.7 + seed * 13)) % 1), x = (t + seed) - n * slot - at;
   const blink = max(0, 1 - abs(x - 0.08) / 0.08) * clamp((t - 0.3) / 0.2, 0, 1); // the opening picture has open eyes

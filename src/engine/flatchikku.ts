@@ -10,6 +10,7 @@
 // rush streaming out behind, wrap laid round the body, fluff bushed up, tailF a flick; flop, flopS: the ends of the scarf, a moment late.
 import type { Pose } from './pose';
 import { clamp, lerp, smooth } from './types';
+import { bean, BEAN } from './sets/bean';
 import { GROUND, INK, K, MIDDLE, SKINS, area, bend, dress, ink, reachOut, trace, type P, type Pen } from './flatpen';
 import { at, finer, flat, hockOf, mixV, onSkin, plus, slice, turned, unit, type Mat, type Slice, type V3 } from './flatchick';
 import { boxBack, boxFront, rope, wool } from './flatprops';
@@ -141,10 +142,25 @@ const points2 = (p: P[]): P[] => { const q = [...p, p[0]], o: P[] = []; for (let
 /** A pointed leaf: the ends of the scarf and the tuft on the head. */
 function leaf(a: P, b: P, w: number, bend = 0): P[] { const dx = b[0] - a[0], dy = b[1] - a[1], q = (t: number, s: number): P => [a[0] + dx * t - dy * (s * w + bend * t * (1 - t)), a[1] + dy * t + dx * (s * w + bend * t * (1 - t))]; return [q(0, 0.1), q(0.22, 0.3), q(0.5, 0.42), q(0.78, 0.28), [b[0], b[1], 1], q(0.78, -0.2), q(0.5, -0.4), q(0.22, -0.3), q(0, -0.1)]; }
 /** An acorn standing on its tip, seen from the side. */
+/** The big shiny bean, as large as it lies beside its hole. */
+function bigBean(c: Pen, p: P, r: number, k: number) { c.save(); c.translate(p[0], p[1] - 2); c.rotate(r - 0.2); const s = (k / 1.35) * ((BEAN * K) / D) / 1.01; c.scale(s, s); bean(c); c.restore(); }
+/** A long green leaf held at its stalk, the tip down and ahead, with water running along it. */
+function wetLeaf(c: Pen, p: P, r: number) {
+  const s = K / D / 1.01, way = Math.sign(r) || 1; c.save(); c.translate(p[0], p[1] + 14); c.scale(way * s, s); c.rotate(0.34); const all = () => { c.beginPath(); c.moveTo(-0.1, 0); c.bezierCurveTo(-0.02, -0.1, 0.18, -0.1, 0.33, 0.01); c.bezierCurveTo(0.18, 0.075, -0.02, 0.085, -0.1, 0); c.closePath(); }; c.lineJoin = c.lineCap = 'round';
+  for (const [col, w] of [['rgb(62,66,18)', 0.032], ['rgb(122,136,46)', 0.016]] as [string, number][]) { c.beginPath(); c.moveTo(-0.17, -0.012); c.lineTo(-0.08, 0); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
+  all(); const g = c.createLinearGradient(0, -0.08, 0, 0.08); g.addColorStop(0, 'rgb(150,196,64)'); g.addColorStop(1, 'rgb(58,142,46)'); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgb(28,84,30)'; c.lineWidth = 0.007; for (let i = 0; i < 5; i++) for (const q of [-1, 1]) { c.beginPath(); c.moveTo(-0.04 + i * 0.065, 0); c.quadraticCurveTo(-0.01 + i * 0.065, q * 0.02, 0.02 + i * 0.06, q * (0.05 - i * 0.006)); c.stroke(); }
+  c.beginPath(); c.moveTo(-0.08, 0); c.lineTo(0.3, 0.008); c.lineWidth = 0.01; c.stroke(); all(); c.strokeStyle = 'rgb(24,66,24)'; c.lineWidth = 0.015; c.stroke();
+  c.beginPath(); c.moveTo(0.04, -0.018); c.bezierCurveTo(0.12, -0.05, 0.24, -0.03, 0.32, 0.008); c.bezierCurveTo(0.24, 0.02, 0.12, 0.016, 0.04, -0.018); c.closePath(); c.fillStyle = 'rgba(170,222,246,.9)'; c.fill(); c.strokeStyle = 'rgba(62,122,168,.8)'; c.lineWidth = 0.006; c.stroke(); c.restore();
+}
 /** A slice of mango, held the same way. */
 function mangoBit(c: Pen, p: P, r: number, k: number) {
   c.save(); c.translate(p[0], p[1] - 6); c.rotate(r); c.scale(k * 1.25, k * 1.25); c.lineJoin = 'round'; const s: P[] = [[-36, -14, 1], [-18, 5], [0, 11], [18, 5], [36, -14, 1], [0, -8]], q: P[] = [[-36, -14, 1], [-19, 12], [0, 20], [19, 12], [36, -14, 1], [18, 5], [0, 11], [-18, 5]];
   for (const [v, f] of [[q, 'rgb(243,132,46)'], [s, 'rgb(255,198,48)']] as [P[], string][]) { const o = smoothLine(v); c.strokeStyle = INK; c.lineWidth = LW * 1.3; c.stroke(o); c.fillStyle = f; c.fill(o); } c.restore();
+}
+/** One large grain of rice, white with a little brown husk left at one end. */
+function rice(c: Pen, p: P, r: number, k: number) {
+  c.save(); c.translate(p[0], p[1] - 4); c.rotate(r + 0.25); c.scale(k * 1.4, k * 1.4); const g = smoothLine([[-11, 0], [-9, -20], [0, -33], [9, -20], [11, 0], [8, 19], [0, 29], [-8, 19]]); c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = LW * 1.5; c.stroke(g); c.fillStyle = 'rgb(255,250,232)'; c.fill(g);
+  c.save(); c.clip(g); area(c, [[3, -34], [14, -20], [14, 32], [2, 32]], 'rgb(236,220,184)'); area(c, [[-12, 15], [12, 15], [8, 32], [-8, 32]], 'rgb(214,168,98)'); c.restore(); c.restore();
 }
 function acorn(c: Pen, p: P, r: number, k: number) {
   c.save(); c.translate(p[0], p[1]); c.rotate(r); c.scale(k, k); const nut: P[] = [[-25, -8], [-24, 10], [-13, 27], [0, 36, 1], [13, 27], [24, 10], [25, -8]], cap: P[] = [[-30, -4], [-28, -22], [-10, -33], [10, -33], [28, -22], [30, -4], [16, 1], [0, 2], [-16, 1]];
@@ -338,7 +354,7 @@ export function drawChikku(c: Pen, o: Pose, t: number, view: number, butterfly?:
   for (const a of arms) if (!a.over && (a.near <= -0.5 || a.ahead < -26)) drawArm(a);
   drawBody(); if (!boxed) for (const l of legs) if (l.near > -0.35) drawLeg(l);
   const later = arms.filter(a => !(a.near <= -0.5 || a.ahead < -26)), nutAt = (): [P, number] => { const a = armShape(arms[0]).W, b = armShape(arms[1]).W; return [[(a[0] + b[0]) / 2 + (arms[0].dir[0] + arms[1].dir[0]) * 9, (a[1] + b[1]) / 2 - 24], 0.12 * toy]; }, holding = o.nut > 0.02;
-  const front = (list: typeof later) => { if (!list.length && !holding) return; if (holding) { const [p, r] = nutAt(); for (const a of list) drawArm(a); (o.food > 0.5 ? mangoBit : acorn)(c, p, r + o.taut * 0.1 * sin(t * 30), 1.35 * clamp(o.nut, 0, 1)); for (const a of [...arms].sort((x, y) => x.hnd[2] - y.hnd[2])) if (a.hnd[2] > mid[2]) drawHand(a, armShape(a).W); } else for (const a of list) drawArm(a); };
+  const front = (list: typeof later) => { if (!list.length && !holding) return; if (holding) { const [p, r] = nutAt(); for (const a of list) drawArm(a); (o.food > 3.5 ? wetLeaf : o.food > 2.5 ? bigBean : o.food > 1.5 ? rice : o.food > 0.5 ? mangoBit : acorn)(c, p, r + o.taut * 0.1 * sin(t * 30), 1.35 * clamp(o.nut, 0, 1)); for (const a of [...arms].sort((x, y) => x.hnd[2] - y.hnd[2])) if (a.hnd[2] > mid[2]) drawHand(a, armShape(a).W); } else for (const a of list) drawArm(a); };
   const high = holding ? arms.some(a => a.over) : false; if (!tailBehind && wrapped <= 0.35) tail();
   front(high ? [] : later.filter(a => !a.over)); if (o.rope > 0.01) { const [a, b] = [...arms].sort((x, y) => (x.hnd[0] - y.hnd[0]) * toy * -1).map(x => armShape(x).W); c.save(); c.translate(a[0], a[1]); c.scale(-toy * 2.6, 2.6); rope(c, [0, 0], [((b[0] - a[0]) * -toy) / 2.6, (b[1] - a[1]) / 2.6], clamp(o.rope, 0, 1), o.taut); c.restore(); for (const x of later) drawHand(x, armShape(x).W); }
   if (!scarfOver) drawScarf(); if (knotFront && !scarfOver) drawKnot(); if (!headFirst) { scarfFirst(); drawHead(); } if (scarfOver && !under) { drawScarf(); if (knotFront) drawKnot(); }

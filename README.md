@@ -136,6 +136,19 @@ Two more places of the 2D screen, made from `ref-img/backgrounds/river.png` and 
 - **Draw with a wet paw** and **Stare very closely** (Minnu and Mittu, under *Play*), **Show a fish swimming** (Chikku).
 - To dip a paw: **Press a paw print** beside the shell and tick **Into a bowl**. For drops from the paw: **Show the paw** and tick **The paw is wet and drips**.
 
+### The touch-me-not
+
+- Under *Things to play with*: a **Touch-me-not** whose leaves fold up when they are touched and open again, and **Sunlight wandering over the grass**, to show that time goes by.
+- For the plant choose what the leaves do in the scene and when. Let them fold at the moment a friend beside it does **Tap gently** or **Stare very closely**.
+- Episode 22 (*മിട്ടുവും തൊട്ടാവാടിയും*) uses them; its scripts are in `data/episodes/thottavadi`.
+
+### The bean that grows
+
+- Under *Things to play with*: a **patch of earth with a bean**. Choose what happens in the scene: the bean is dropped in, covered, a green tip looks out, the sprout stands with the brown skin as a hat, the leaves open and the hat falls on Kunju's head.
+- Chikku beside it can hold the bean, dig, drop it, pat the earth, reach for the sprout and water it from a leaf; standing, he can put his hands on his hips.
+- As weather there is **rain and then sun**, to show that days go by.
+- Episode 23 (*ചിക്കുവിന്റെ പയറുമണി*) uses them; its scripts are in `data/episodes/payar`.
+
 ### From caterpillar to butterfly
 
 Also under *Things to play with*, in every place of the 2D screen. Add the **leafy plant** first; the others find their place on it.

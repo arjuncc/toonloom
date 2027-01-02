@@ -3,6 +3,7 @@
 // Only drawn by the flat characters: sit, lie, dip (head down and forward), arch (back up, or stretched below 0),
 // roll (over onto the back), gaze (eyes to the front of the body), earL, earR, tailF (flicks), rush (the tail streams out behind), palmL, palmR (an open front paw) the butterfly (toy) and
 // Minnu's own things: yarn, box, rope, skid and wag (the little lines beside a tail that swings). mRound, mWide, mTeeth and mTongue shape her mouth for the sounds of speech.
+// frozen: a statue, nothing sways by itself. perch: a butterfly at the nose (perchX, perchY: so far from it, perchT: 1 while the wings beat); cross: both eyes look at the nose.
 // gape: the mouth opens much further than for any word (a yawn).
 // flop: Mittu's loose ears swing out and up (1: straight out); flopS: both to one side, as when the head shakes.
 // spin: turned round by so much, seen from above; turns: how far it will go in all; curl: bent into a C, nose to tail. beg: front paws held bent before the chest.
@@ -17,8 +18,8 @@
 // Negative pitch raises the front (or leans an upright body back).
 export type Foot = 'fl' | 'fr' | 'bl' | 'br';
 export const FEET: Foot[] = ['fl', 'fr', 'bl', 'br'];
-const BODY = ['hx', 'hy', 'hz', 'hp', 'hw', 'hr', 'sp', 'sw', 'sr', 'cp', 'cw', 'cr', 'np', 'headP', 'headY', 'headR', 'tailP', 'tailC', 'tailS', 'earP', 'lift', 'tilt', 'squash', 'sit', 'lie', 'dip', 'arch', 'roll', 'gaze', 'earL', 'earR', 'tailF', 'toy', 'toyX', 'toyY', 'side', 'rush', 'palmL', 'palmR', 'yarn', 'yarnX', 'box', 'cover', 'rope', 'taut', 'rim', 'reach', 'skid', 'wag', 'flop', 'flopS', 'spin', 'curl', 'turns', 'beg', 'aim', 'quad', 'nut', 'puff', 'wrap', 'fluff', 'tailB', 'heap', 'clasp', 'twist', 'zz', 'note', 'tick', 'whoosh', 'dust', 'arcs', 'swish', 'wand', 'wandA', 'gem', 'drop', 'leaf', 'pole', 'poleA', 'boing', 'up', 'plop', 'fist', 'over', 'haul', 'rise', 'wall', 'food', 'pot', 'potK', 'potX', 'potY', 'potTail', 'potDark', 'holeX', 'holeY', 'holeA', 'holeB'] as const;
-const FACE = ['mouth', 'smile', 'blush', 'lid', 'squint', 'lookX', 'lookY', 'tear', 'brow', 'mRound', 'mWide', 'mTeeth', 'mTongue', 'gape'] as const;
+const BODY = ['hx', 'hy', 'hz', 'hp', 'hw', 'hr', 'sp', 'sw', 'sr', 'cp', 'cw', 'cr', 'np', 'headP', 'headY', 'headR', 'tailP', 'tailC', 'tailS', 'earP', 'lift', 'tilt', 'squash', 'sit', 'lie', 'dip', 'arch', 'roll', 'gaze', 'earL', 'earR', 'tailF', 'toy', 'toyX', 'toyY', 'side', 'rush', 'palmL', 'palmR', 'yarn', 'yarnX', 'box', 'cover', 'rope', 'taut', 'rim', 'reach', 'skid', 'wag', 'flop', 'flopS', 'spin', 'curl', 'turns', 'beg', 'aim', 'quad', 'nut', 'puff', 'wrap', 'fluff', 'tailB', 'heap', 'clasp', 'twist', 'zz', 'note', 'tick', 'whoosh', 'dust', 'arcs', 'swish', 'wand', 'wandA', 'gem', 'drop', 'leaf', 'pole', 'poleA', 'boing', 'up', 'plop', 'fist', 'over', 'haul', 'rise', 'wall', 'food', 'pot', 'potK', 'potX', 'potY', 'potTail', 'potDark', 'holeX', 'holeY', 'holeA', 'holeB', 'frozen', 'perch', 'perchX', 'perchY', 'perchT'] as const;
+const FACE = ['mouth', 'smile', 'blush', 'lid', 'squint', 'lookX', 'lookY', 'tear', 'brow', 'mRound', 'mWide', 'mTeeth', 'mTongue', 'gape', 'cross'] as const;
 export type Pose = Record<(typeof BODY)[number] | (typeof FACE)[number], number> & Record<string, number>;
 export const KEYS: string[] = [...BODY, ...FACE, ...FEET.flatMap(f => ['x', 'y', 'z', 'p'].map(a => f + a))];
 export const REST: Pose = Object.fromEntries(KEYS.map(k => [k, 0])) as Pose;

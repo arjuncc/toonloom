@@ -190,7 +190,7 @@ function clearEye(c: Pen, e: (typeof EYES)[0], gx: number, gy: number) {
   ellipse(c, x, y, (soft ? 72 : 68) * s, (soft ? 76 : 86) * s, 'rgb(10,18,24)'); ellipse(c, x - 34 * s, y - 44 * s, 32 * s, 34 * s, '#fff'); ellipse(c, x + 33 * s, y + 40 * s, 12 * s, 12 * s, 'rgba(255,255,255,.75)');
 }
 function eye(c: Pen, e: (typeof EYES)[0], o: Pose, flip: number) {
-  const round = () => c.ellipse(e.x, e.y, e.a, e.b, 0, 0, 7), wide = 1 + 0.07 * clamp(-o.lid / 0.3, 0, 1), shut = clamp(o.lid * (1 + 0.5 * clamp(o.squint, 0, 1)), 0, 1), gx = clamp(o.lookX * flip + o.headY * flip * 0.12 - o.gaze, -0.45, 0.45) * 78, gy = -(clamp(o.lookY, -0.4, 0.4) - 0.6 * clamp((-o.lookY - 0.6) / 0.3, 0, 1)) * 70;
+  const round = () => c.ellipse(e.x, e.y, e.a, e.b, 0, 0, 7), wide = 1 + 0.07 * clamp(-o.lid / 0.3, 0, 1), shut = clamp(o.lid * (1 + 0.5 * clamp(o.squint, 0, 1)), 0, 1), gx = clamp(o.lookX * flip + o.headY * flip * 0.12 - o.gaze, -0.45, 0.45) * 78 * (1 - o.cross) + o.cross * (e.x < 553 ? 34 : -34), gy = -(clamp(o.lookY, -0.4, 0.4) - 0.6 * clamp((-o.lookY - 0.6) / 0.3, 0, 1)) * 70;
   c.save(); c.translate(e.x, e.y); c.scale(wide, wide); c.translate(-e.x, -e.y);
   if (shut < 0.97) {
     c.save(); c.beginPath(); round(); c.clip(); c.fillStyle = 'rgb(12,30,30)'; c.fillRect(0, 0, 1400, 1200);
@@ -309,6 +309,7 @@ export function drawHead(c: Pen, o: Pose, t: number, flip: number, plates: HTMLC
   at(553, 0.9, () => mouth(c, o));
   if (o.tear > 0.3) for (const [i, x0, y] of [[0, 300, 800], [1, 940, 838]]) { const x = yaw(x0, side); const f = (t * 0.9 + i * 0.45) % 1, s = Math.min(1, f * 5) * o.tear, yy = y + f * f * 330; c.beginPath(); c.moveTo(x, yy - 44 * s); c.bezierCurveTo(x + 34 * s, yy + 4, x + 26 * s, yy + 36 * s, x, yy + 36 * s); c.bezierCurveTo(x - 26 * s, yy + 36 * s, x - 34 * s, yy + 4, x, yy - 44 * s); c.fillStyle = 'rgb(140,208,250)'; c.fill(); c.strokeStyle = 'rgb(70,140,200)'; c.lineWidth = 6; c.stroke(); }
   const spot = hueOf(o.dab); if (spot) dab(c, yaw(553, side), 826, 27, spot);
+  if (o.perch > 0.5) guest(c, yaw(553, side) + o.perchX * K * (flip < 0 ? -1 : 1), 770 - o.perchY * K, o, flip);
   if (o.drop > 0.01 && o.drop < 1.99) { // a raindrop on its way to the nose; there it bursts
     const x = yaw(554, side), v = o.drop; c.save(); c.translate(x, v < 1 ? lerp(-260, 830, v) : 850); c.scale(1.9, 1.9); if (v < 1) { c.beginPath(); c.moveTo(0, -78); c.bezierCurveTo(10, -44, 38, -20, 38, 8); c.arc(0, 8, 38, 0, Math.PI); c.bezierCurveTo(-38, -20, -10, -44, 0, -78); c.closePath(); c.fillStyle = 'rgb(130,206,246)'; c.fill(); c.strokeStyle = 'rgb(44,112,170)'; c.lineWidth = 8; c.stroke(); c.beginPath(); c.ellipse(-13, 6, 8, 14, 0.3, 0, 7); c.fillStyle = '#fff'; c.fill(); }
     else { const q = v - 1; c.globalAlpha *= 1 - smooth((q - 0.6) / 0.4); for (let n = 0; n < 7; n++) { const a = Math.PI + (n / 6) * Math.PI, d = 46 + 110 * q; c.beginPath(); c.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.9 + 190 * q * q, 17 - 5 * q, 22 - 6 * q, a + Math.PI / 2, 0, 7); c.fillStyle = 'rgb(130,206,246)'; c.fill(); c.strokeStyle = 'rgb(44,112,170)'; c.lineWidth = 7; c.stroke(); } } c.restore();
@@ -323,6 +324,12 @@ function tumble(c: Pen, a: number) {
   c.translate(lerp(700, 560 - 260, k), 400 + flat - low); c.rotate(a); c.translate(-700, -400);
 }
 /** Something to play with. */
+/** The same little butterfly, sitting on a nose: the wings open and close slowly; in the air they beat. */
+function guest(c: Pen, x: number, y: number, o: Pose, flip: number) {
+  const beat = 0.25 + 0.75 * Math.abs(Math.sin((o.perchX + o.perchY) * 60)), f = lerp(0.8, beat, clamp(o.perchT, 0, 1)), wing = (s: number, w: number, h: number, dy: number, colour: string) => { c.beginPath(); c.ellipse(s * w * f, dy, w * f, h, s * 0.35, 0, 7); c.fillStyle = colour; c.fill(); c.strokeStyle = INK; c.lineWidth = 9; c.stroke(); };
+  c.save(); c.translate(x, y); const near = clamp((o.perch - 0.55) / 0.45, 0, 1), s_ = lerp(0.95, 1.85, near); c.globalAlpha *= clamp(near * 3.5, 0, 1); c.scale(s_, s_); c.rotate(-0.16 * flip); for (const s of [-1, 1]) { wing(s, 40, 34, 30, 'rgb(255,214,92)'); wing(s, 58, 50, -28, 'rgb(120,176,250)'); c.beginPath(); c.ellipse(s * 62 * f, -32, 20 * f, 18, 0, 0, 7); c.fillStyle = 'rgb(236,246,255)'; c.fill(); ink(c, [[0, -62], [s * 16, -92], [s * 38, -106]], 7, 0, 0.6); }
+  c.beginPath(); c.ellipse(0, 0, 12, 62, 0, 0, 7); c.fillStyle = INK; c.fill(); c.restore();
+}
 function butterfly(c: Pen, o: Pose, t: number) {
   const x = MIDDLE - o.toyX * K, y = GROUND - o.toyY * K, f = 0.25 + 0.75 * Math.abs(Math.sin(t * 15)), wing = (s: number, w: number, h: number, dy: number, colour: string) => { c.beginPath(); c.ellipse(s * w * f, dy, w * f, h, s * 0.35, 0, 7); c.fillStyle = colour; c.fill(); c.strokeStyle = INK; c.lineWidth = 9; c.stroke(); };
   c.save(); c.globalAlpha = clamp(o.toy, 0, 1); c.translate(x, y); c.scale(1.45, 1.45); c.rotate(0.35 + 0.15 * Math.sin(t * 4));
@@ -399,7 +406,7 @@ export class FlatCharacter {
   still = false;
   /** Long shadows of the low sun: how strong (0: none) and which way they fall. The stage draws them (sets/light.ts). */
   long = 0; falls = { x: 0, z: 0 }; shade?: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  apply(o: Pose, t: number) { this.pose = o; this.t = t; }
+  apply(o: Pose, t: number) { this.pose = o; this.t = o.frozen > 0.98 ? 0.4 : t; }
   /** Turns the drawing towards the camera and draws it just as finely as the picture needs. */
   face(cam: THREE.PerspectiveCamera, height: number, tint: number, page = 0) { // page: seen flat, as on a page this many cat-lengths high from its middle
     const p = this.root.position, dx = cam.position.x - p.x, dz = cam.position.z - p.z, az = page ? 0 : Math.atan2(dx, dz), o = this.pose, side = this.still && (CUBS.has(this.design.key) || MUMS.has(this.design.key)) ? Math.sin(this.root.rotation.y) : Math.sin(this.root.rotation.y - az); // Minnu stands in profile, so a camera that moves around must not turn her over

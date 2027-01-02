@@ -11,6 +11,7 @@ import type { Pose } from './pose';
 import { clamp, lerp, smooth } from './types';
 import { GROUND, INK, K, MIDDLE, SKINS, area, dress, dim, ink, inside, trace, type P, type Pen } from './flatpen';
 import { boxBack, boxFront, wool } from './flatprops';
+import { skin, SKIN } from './sets/bean';
 import { dab, DEEPS, hueOf, PAINTS } from './paint';
 
 const { sin, cos, abs, max, min, hypot, atan2, sign, PI } = Math, DEG = PI / 180;
@@ -68,10 +69,10 @@ function shaded(c: Pen, path: () => void, sx = 15, sy = 17, fur = FUR) {
   inside(c, path, () => { c.save(); c.translate(-sx, -sy); inside(c, path, () => { c.fillStyle = LIGHT; c.fillRect(-900, -900, 1800, 1800); c.translate(sx * 0.55, sy * 0.5); c.beginPath(); path(); c.fillStyle = fur; c.fill(); }); c.restore(); });
 }
 /** Draws on the skin: x to the right and y down, tangent to the body at that place. Nothing when it looks away. */
-export function onSkin(c: Pen, m: Mat, p: V3, az: number, el: number, draw: (look: number) => void, least = 0.1) {
+export function onSkin(c: Pen, m: Mat, p: V3, az: number, el: number, draw: (look: number) => void, least = 0.1, fade = 0.12) {
   const n: V3 = [sin(az) * cos(el), sin(el), cos(az) * cos(el)], see = dot([m.X[2], m.Y[2], m.Z[2]], n); if (see < least) return;
   const e: V3 = [cos(az), 0, -sin(az)], f: V3 = [-sin(az) * sin(el), cos(el), -cos(az) * sin(el)], E = at(m, [0, 0, 0], e), F = at(m, [0, 0, 0], f);
-  c.save(); c.globalAlpha *= smooth((see - least) / 0.12); c.transform(E[0], -E[1], -F[0], F[1], p[0], -p[1]); draw(see); c.restore();
+  c.save(); c.globalAlpha *= smooth((see - least) / fade); c.transform(E[0], -E[1], -F[0], F[1], p[0], -p[1]); draw(see); c.restore();
 }
 
 // ---------------------------------------------------------------- feathers and wings
@@ -219,13 +220,15 @@ export function drawChick(c: Pen, o: Pose, t: number, view: number, butterfly?: 
     ink(c, run.length === n ? [...run, run[0]] : run, LW, gap ? 0.045 : 0, gap ? 0.045 : 0);
     // the tuft on top
     const sway = o.flopS, tuft = (x: number, y: number, z: number, u: number, v: number, w: number, r: number, k: number) => { const a = o.flop * 0.55; feather(c, flat(at(headM, head, [x * lean, y, z])), flat(at(headM, head, [u * lean + 40 * sway, v - 34 * a, w - 26 * a])), r, k); }, lean = face < 0 ? lerp(1, -1, smooth((-face - 0.02) / 0.34)) : lerp(1, -1, smooth((face - 2.2) / 0.9)), left = -lean;
-    tuft(-28, 147, -22, -34, 186, -30, 19, 0.08 * left); tuft(26, 139, 16, 60, 152, 60, 24, 0.14 * left); tuft(18, 140, 8, 62, 176, 56, 28, 0.04 * left); tuft(-4, 140, -4, 40, 206, 36, 38, -0.12 * left); 
+    tuft(-28, 147, -22, -34, 186, -30, 19, 0.08 * left); tuft(26, 139, 16, 60, 152, 60, 24, 0.14 * left); tuft(18, 140, 8, 62, 176, 56, 28, 0.04 * left); tuft(-4, 140, -4, 40, 206, 36, 38, -0.12 * left);
+    if (o.hat > 0) { const u = o.hatU, w = 0.1 * Math.exp(-6 * u) * sin(u * 24), hop = 26 * abs(sin(u * 11)) * Math.exp(-5 * u), q = flat(at(headM, head, [0, 176 + hop, 6])), k = (SKIN * K) / D / 0.66; c.save(); c.translate(q[0], q[1]); c.rotate(atan2(headM.Y[0], headM.Y[1]) + 0.06); c.scale(k * (1 + w), k * (1 - w)); skin(c); c.restore(); } // the skin of the bean
+    
     if (f[2] > -0.45) { // turned a little away, the eye on our side is still seen
       const k = smooth((abs(face) - 0.3) / 1.2);
       for (const s of [1, -1]) {
         const near_ = s * f[0] < 0; if (!front && !near_) continue; const az = (EYE + (near_ ? 31 * k : 0)) * DEG * s, q = slice(HEAD, -3), spot: V3 = at(headM, head, [q[1] * sin(az) * 0.99, -4, q[2] * cos(az) * 0.99]);
         if (o.blush > 0.03) { const b = slice(HEAD, -62), z = az * 1.32; onSkin(c, headM, at(headM, head, [b[1] * sin(z), -62, b[2] * cos(z)]), z, -0.3, () => { const g = c.createRadialGradient(0, 0, 2, 0, 0, 30); g.addColorStop(0, 'rgba(250,140,110,.62)'); g.addColorStop(1, 'rgba(250,140,110,0)'); c.globalAlpha *= clamp(o.blush, 0, 1); c.fillStyle = g; c.fillRect(-32, -32, 64, 64); }); }
-        onSkin(c, headM, spot, az, 0, () => eye(c, { ...o, lookX: o.lookX }, s, near_ ? k : 0), near_ ? 0.08 : 0.24); // no thin strip of the far eye
+        onSkin(c, headM, spot, az, 0, () => eye(c, { ...o, lookX: o.lookX }, s, near_ ? k : 0), near_ ? 0.08 : 0.33, near_ ? 0.12 : 0.03); // no thin strip of the far eye, and no half-transparent one
         const r = slice(HEAD, 76), up = 5 * clamp(-o.lid * 3, 0, 1) + 4 * max(0, o.smile * 0.4), bz = az * 1.12; onSkin(c, headM, at(headM, head, [r[1] * sin(bz), 74 + up, r[2] * cos(bz)]), bz, 0.42, () => { const b = o.brow; ink(c, [[s * 19, 11 - 8 * b * -1 * 0 + 9 * max(0, b) - 10 * max(0, -b)], [s * 7, -1 + 1 * b], [s * -15, 3 - 13 * max(0, b) + 13 * max(0, -b)]], 5.6, 0.45, 0.35); }, 0.1);
       }
       if (o.tear > 0.05) for (const s of [1, -1]) { const az = 40 * DEG * s, q = slice(HEAD, -60), d = (t * 0.7 + (s > 0 ? 0.4 : 0)) % 1; onSkin(c, headM, at(headM, head, [q[1] * sin(az), -46 - 60 * d, q[2] * cos(az)]), az, -0.2, () => { c.globalAlpha *= clamp(o.tear, 0, 1) * (1 - d * 0.6); area(c, [[0, -21, 1], [12, 4], [0, 16], [-12, 4]], 'rgb(150,206,244)'); }); }

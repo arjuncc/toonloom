@@ -23,6 +23,9 @@ import { Seats } from './sets/seat';
 import { Water } from './sets/water';
 import { Breezes } from './sets/breeze';
 import { Hollows } from './sets/hollow';
+import { Lenses } from './sets/lens';
+import { Mimosas } from './sets/mimosa';
+import { Beans } from './sets/bean';
 import { Sunlight } from './sets/light';
 import { fall, longShadows } from './light';
 import { paleAt, skyAt } from './toys';
@@ -38,7 +41,7 @@ export class Stage {
   private sun = new THREE.DirectionalLight(); private fill = new THREE.HemisphereLight();
   private set?: SetView; private setKey?: SetKey;
   private pool = new Map<CharKey, Puppet[]>(); private onStage: { id: string; c: Puppet }[] = [];
-  private things = new Things(); private toys = new Toys(); private brook = new Brook(); private life = new Life(); private sunlight = new Sunlight(); private shine = new Shine(); private pond = new Pond(); private paint = new Paint(); private seats = new Seats(); private water = new Water(); private floating = new Floating(); private breezes = new Breezes(); private hollows = new Hollows(); private now?: { scene: Scene; t: number; half: number };
+  private things = new Things(); private toys = new Toys(); private brook = new Brook(); private life = new Life(); private sunlight = new Sunlight(); private shine = new Shine(); private pond = new Pond(); private paint = new Paint(); private seats = new Seats(); private water = new Water(); private floating = new Floating(); private breezes = new Breezes(); private hollows = new Hollows(); private lenses = new Lenses(); private mimosas = new Mimosas(); private beans = new Beans(); private now?: { scene: Scene; t: number; half: number };
   private w = 0; private h = 0;
 
   constructor() {
@@ -46,7 +49,7 @@ export class Stage {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    this.scene.add(this.things.group, this.toys.group, this.brook.group, this.life.group, this.sunlight.group, this.shine.group, this.pond.group, this.paint.group, this.seats.group, this.water.group, this.floating.group, this.breezes.group, this.hollows.group);
+    this.scene.add(this.things.group, this.toys.group, this.brook.group, this.life.group, this.sunlight.group, this.shine.group, this.pond.group, this.paint.group, this.seats.group, this.water.group, this.floating.group, this.breezes.group, this.hollows.group, this.lenses.group, this.mimosas.group, this.beans.group);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.034; this.sun.shadow.radius = 5;
     Object.assign(this.sun.shadow.camera, { left: -8.5, right: 8.5, top: 7, bottom: -5, near: 0.5, far: 30 });
     this.scene.add(this.sun, this.sun.target, this.fill);
@@ -84,8 +87,10 @@ export class Stage {
     const long = pic ? longShadows(scene, local) : 0, F = fall(scene.set), d = long ? [-F.x, 1, -F.z].map(v => (v * 9.5) / Math.hypot(F.x, 1, F.z)) as [number, number, number] : this.set!.sun.dir; this.sun.position.set(...d).multiplyScalar(1.4); // things that throw a shadow of the old kind throw it the same way
     this.sunlight.update(scene, local, this.camera, pic, all_.map(({ char, s }) => ({ char, x: s.x, z: s.z })), this.w, this.h);
     this.pond.update(scene, local, tint, this.camera, this.w, this.h, loud, p.cues, t);
-    this.shine.update(scene, local, tint, this.camera, all_, this.w, this.h); this.paint.update(scene, local, tint, this.camera.position); this.seats.update(scene, local, tint); this.water.update(scene, local, tint, this.camera.position); this.floating.update(scene, local, tint, this.camera.position); this.breezes.update(scene, local, tint, this.camera.position); this.hollows.update(scene, local, tint);
+    this.shine.update(scene, local, tint, this.camera, all_, this.w, this.h); this.paint.update(scene, local, tint, this.camera.position); this.seats.update(scene, local, tint); this.water.update(scene, local, tint, this.camera.position); this.floating.update(scene, local, tint, this.camera.position); this.breezes.update(scene, local, tint, this.camera.position); this.hollows.update(scene, local, tint); this.mimosas.update(scene, local, tint); this.beans.update(scene, local, tint);
     for (const { c } of this.onStage) if (c instanceof FlatCharacter) { c.long = long; c.falls = F; }
+    // the round bowl shows once more, larger, what stands behind it
+    const light = scene.set === 'room' ? 0xf2e3d2 : tint; this.lenses.update(scene, local, tint, this.camera, this.renderer.domElement, (z, zoom) => { const front = this.onStage.filter(o => o.c.root.position.z > z); for (const o of front) o.c.root.visible = false; for (const { c } of this.onStage) if (c instanceof FlatCharacter && c.root.visible) c.face(this.camera, drawn ? this.h : this.h * zoom, light, drawn ? drawn / zoom : 0); this.renderer.render(this.scene, this.camera); for (const o of front) o.c.root.visible = true; });
     for (const { c } of this.onStage) if (c instanceof FlatCharacter) c.face(this.camera, this.h, scene.set === 'room' ? 0xf2e3d2 : tint, drawn);
     this.sunlight.shadows(this.renderer, this.camera, this.onStage.flatMap(({ c }) => (long && c instanceof FlatCharacter && c.shade?.visible ? [c.shade] : [])), long, this.w, this.h);
     this.renderer.render(this.scene, this.camera);

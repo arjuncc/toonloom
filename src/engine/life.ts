@@ -67,8 +67,8 @@ export function lifeSpot(scene: Scene, what: string | undefined, t: number): { x
   if (what && SHINES.includes(what)) return shineSpot(scene, what, t);
   if (what && FLOATLOOKS.includes(what)) return floatSpot(scene, what, t);
   if (what === 'butterfly') return butterflyAt(scene, t); if (what === 'paru') return paruAt(scene, t); if (what === 'firefly') return fireflyAt(scene, t);
-  if (what === 'newbutterfly') return youngAt(scene, t); if (what !== 'plant') return;
-  const c = caseAt(scene, t); if (c) return { x: c.x, y: c.y - 0.3, z: c.z }; const w = wormAt(scene, t); if (w) return { x: w.x, y: w.y + 0.2, z: w.z }; const p = thingOf(scene, 'leafplant'); return p && { x: p.x + LEAF.mid[0], y: 1, z: p.z };
+  if (what === 'newbutterfly') return youngAt(scene, t); if (what !== 'plant') return; const sown = scene.things?.find(o => o.kind === 'beanbed'); if (sown) return { x: sown.x, y: 0.42 * (sown.size ?? 1), z: sown.z };
+  const c = caseAt(scene, t); if (c) return { x: c.x, y: c.y - 0.3, z: c.z }; const w = wormAt(scene, t); if (w) return { x: w.x, y: w.y + 0.2, z: w.z }; const p = thingOf(scene, 'leafplant'); if (!p) { const m = scene.things?.find(o => o.kind === 'touchmenot' && o.flower) ?? thingOf(scene, 'touchmenot'); return m && { x: m.x, y: 0.5 * (m.size ?? 1), z: m.z }; } return { x: p.x + LEAF.mid[0], y: 1, z: p.z };
 }
 export const LOOKS = [...FLOATLOOKS, 'butterfly', 'paru', 'newbutterfly', 'plant', 'firefly', 'shiny', 'lightspot'];
 

@@ -197,3 +197,44 @@ Tests that mislead:
 - "too short ... idle" from `make.mjs`: a line begins just after a scene border. Put the border exactly .25 s before the line.
 - "Only a tongue!" needs the mouth seen close. What a line names must be seen large while, or just before, it is said.
 - `Failed to fetch` after a very long saving: the computer had probably gone to sleep. Off, on, save again.
+
+## From Episode 20 (big Kunju behind the bowl)
+
+- Glass that enlarges hides the face of whoever is half behind it. Keep a speaker's whole face either in the bowl or beside it, and nobody walks face first behind it: let him stand there when the scene begins.
+- The same friend must always pass on the same side of the glass (behind it: z smaller than the bowl's). In front once and behind the next time was refused.
+- "She points at it" needs a standing friend, room between paw and thing, and the thing in the same shot, with what it shows.
+- One who talks about his own tail must look at it: `look` with `back`.
+- Look through the first half second of every reveal: a blink there spoils it. Another actor id moves the blinks.
+- Laughter needs at least 1.3 s after the last word. Plan it before the scene times.
+- `path`, close shot near the flowers at the left: a seam of the painted background shows. Frame lower.
+- Chikku running towards us: a speed line crosses his eye. Put `steady` on the run clip.
+
+## From Episode 21 (Minnu is a statue)
+
+- The tip of a tail tears when `tailF` is large in a swing. Swing with `tailP`, and look at the tip in every picture.
+- Something that flies is cut off by a level line at the edge of the friend's own drawing. Let it fade before that edge.
+- A `laugh` that ends with the film goes back to sitting in the last third of a second, and Malu's tail whipped over Minnu. Use `sit` with `glee` to the end, and step through the last second picture by picture.
+- When a `cheer` ends, Mittu comes down further forward. Leave room for Kunju.
+- "Now you are free": everybody must visibly move, not only the ears. Mittu was the weak place.
+- A thing called `butterfly` counts as a character with a face. The faceless little one of `statue` does not.
+
+## From Episode 22 (the touch-me-not)
+
+- After "a touch folds the leaf", nothing may touch an open leaf by accident. A waving paw that only crossed a leaf was refused: leave clear air between paw and plant at the widest point of the wave.
+- One folded leaf hides behind its open neighbour. When others talk about it ("it is asleep"), let the lower leaf on the same side fold too.
+- Kunju turned half away showed a grey, half-transparent far eye (corrected in `flatchick.ts`: it is there or not, never in between).
+- A tail that has to brush something: put the friend so near that the rump almost touches, and a little in front (larger z).
+- `fit.mjs` can cut off a soft first sound ("ര" of രാരീരം). Have sung lines heard again after cutting.
+- A group shot of Mittu to Chikku needs about 5.3 in `U`; with less Chikku's face or a tail is cut off.
+
+## From Episode 23 (Chikku's bean)
+
+- A movement borrowed from another thing (`held` with a leaf) put the paws over his mouth, and the leaf hung in the air. What is held needs its own hands: chest height, mouth free, up to the last picture.
+- Drops must start at the tip of the very leaf that is held. Look at it enlarged; in small pictures they seem to come from the plant.
+- Hops must be finished before a cut, never half way.
+- What somebody holds in the next shot should lie in the grass in the shot before.
+- A sniffing pose at the end of a walk puts a leg over the muzzle. Mittu walks with his nose down (`shove`) all the way instead.
+- A reach shows only when the hands begin low. Start of the clip: arms down.
+- The first picture of a scene is wrong when a clip begins a little later than the scene. Begin it exactly with the scene, or before.
+- Group shots: let Minnu sit, or her tail lies over Mittu's face.
+- Listening models disagree about a child's age from one try to the next. Ask several times before buying more takes; four extra takes of one line were no better.
