@@ -23,7 +23,7 @@ const weigh = (t: string) => { const l = [...new Set(t.split(/[,\n]/).map(x => x
 const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return local(d); };
 
 let carried: string | undefined; // a time on its way here from the calendar
-export const planVideo = (at: string) => { carried = at; open('youtube', 'upload'); };
+export const planVideo = (at: string, file?: string) => { carried = at; open('youtube', 'upload', file); };
 
 export function YouTube({ page: wanted, about }: { page?: string; about?: string }) {
   const page = wanted === 'videos' ? 'videos' : 'upload', [s, setS] = useState<State | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [time] = useState(() => { const t = carried; carried = undefined; return t; });

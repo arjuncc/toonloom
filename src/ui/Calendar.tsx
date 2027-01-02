@@ -6,6 +6,7 @@ import { api, Failed, planReel, SyncNow } from './Instagram';
 import { SOON } from './Planned';
 import { go } from './route';
 import { Problem, ServiceError, type Trouble } from './Trouble';
+import { Unplanned } from './Unplanned';
 import { planVideo, When } from './YouTube';
 
 interface Item { where: 'instagram' | 'youtube'; id: string; file: string | null; number: number | null; title: string; at: string; state: 'planned' | 'out' | 'trouble'; note: string | null; link: string | null; can: boolean }
@@ -33,6 +34,7 @@ export function Calendar({ day: wanted }: { day?: string }) {
   return <div className="stats" aria-busy={busy}><h1>Calendar</h1>
     {error && <Problem text={error} />}
     {BOTH.map(w => s[w].trouble ? <ServiceError key={w} t={s[w].trouble!} busy={busy} again={() => w === 'youtube' && s[w].trouble!.kind === 'key' ? go(w) : void read(true)} label={w === 'youtube' && s[w].trouble!.kind === 'key' ? `Open ${NAME[w]}` : 'Try again'} /> : s[w].why ? <p key={w} className="missed" role="alert"><b>{NAME[w]}:</b> {s[w].why} What you see of it here may be old. <button onClick={() => void read(true)}>Try again</button></p> : !s[w].ready && <p key={w} className="none">{w === 'youtube' ? 'YouTube is not connected yet.' : 'The publisher for planned reels is not set up yet.'} <button className="link" onClick={() => w === 'youtube' ? go('youtube') : go('instagram', 'planned')}>Set it up</button></p>)}
+    <Unplanned items={s.items} day={day} youtube={s.youtube.ready} />
     <section><div className="shead"><h2 aria-live="polite">{day.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h2><span className="space" />{BOTH.some(w => s[w].ready) && <SyncNow at={synced} run={sync} />}<button aria-label="Month before" onClick={() => turn(-1)}><Icon n="left" /></button><button disabled={chosen === today} onClick={() => show(new Date())}>Today</button><button aria-label="Month after" onClick={() => turn(1)}><Icon n="right" /></button></div>
       <div className="month"><div className="week" aria-hidden="true">{WEEK.map(d => <span key={d}>{d}</span>)}</div>
         <ol>{days.map(d => { const k = key(d), l = by.get(k) ?? []; return <li key={k}><button data-out={d.getMonth() !== day.getMonth() || undefined} data-today={k === today || undefined} aria-current={k === today ? 'date' : undefined} aria-pressed={k === chosen} aria-label={`${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${l.length ? l.map(i => `${NAME[i.where]} ${hour(i.at)} ${i.title}, ${WORD[i.state]}`).join('; ') : 'nothing'}`} onClick={() => show(d)}>

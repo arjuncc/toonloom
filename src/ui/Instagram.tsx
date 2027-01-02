@@ -19,7 +19,7 @@ const PAGES: [Page, string][] = [['strategy', 'Strategy'], ['assess', 'Assessmen
 
 let carried: Goal | null = null; // a caption on its way to the page Post; it is too long for the address
 /** From the calendar: plan a reel for this time. */
-export const planReel = (at: string) => { carried = { page: 'post', at }; open('instagram', 'post'); };
+export const planReel = (at: string, file?: string) => { carried = { page: 'post', at, file }; open('instagram', 'post', file); };
 export function Instagram({ page: wanted, about }: { page?: string; about?: string }) {
   const page = PAGES.find(([k]) => k === wanted)?.[0] ?? 'strategy', goal: Goal = { page, file: page === 'post' ? about : undefined, story: page === 'assess' ? about : undefined, caption: page === 'post' && carried?.file === about ? carried?.caption : undefined, at: page === 'post' && carried?.file === about ? carried?.at : undefined }, go: Go = g => { carried = g; open('instagram', g.page, g.page === 'post' ? g.file : g.page === 'assess' ? g.story : undefined); }, [busy, setBusy] = useState(false); // busy: a post is on its way; the screen may still be left
   return <div className="stats"><h1>Instagram</h1>
