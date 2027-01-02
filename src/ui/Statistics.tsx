@@ -2,6 +2,7 @@
 // (instagram.mjs) and this screen only shows the answer. A number that Instagram did not
 // give is shown as a dash, never as 0.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Paged } from './Pager';
 import { Icon } from './bits';
 import { ServiceError, SILENT, type Trouble as Card } from './Trouble';
 
@@ -117,7 +118,7 @@ function Daily({ daily, missing }: { daily: Day[]; missing: boolean }) {
       </svg>
       <div id={tip} role="status" className={d ? 'tip' : 'sr'} style={d ? { left: Math.min(Math.max(x(at!), 84), w - 84) } : undefined}>{d && <><b>{dayName(d.date)}</b><span data-k="views">Views <b>{whole(d.views)}</b></span><span data-k="reach">Reached <b>{whole(d.reach)}</b></span></>}</div>
     </div>
-    <details><summary>The same in a table</summary><div className="stable"><table><thead><tr><th scope="col">Day</th><th scope="col">Views</th><th scope="col">People reached</th></tr></thead><tbody>{[...daily].reverse().map(q => <tr key={q.date}><th scope="row">{dayName(q.date)}</th><td>{whole(q.views)}</td><td>{whole(q.reach)}</td></tr>)}</tbody></table></div></details>
+    <details><summary>The same in a table</summary><Paged id={'stats-days-' + daily.length} name="the days" list={[...daily].reverse()} size={14}>{part => <div className="stable"><table><thead><tr><th scope="col">Day</th><th scope="col">Views</th><th scope="col">People reached</th></tr></thead><tbody>{part.map(q => <tr key={q.date}><th scope="row">{dayName(q.date)}</th><td>{whole(q.views)}</td><td>{whole(q.reach)}</td></tr>)}</tbody></table></div>}</Paged></details>
   </section>;
 }
 
@@ -131,8 +132,8 @@ function Posts({ posts }: { posts: Post[] }) {
   const list = [...posts].sort((a, b) => { const x = num(a), y = num(b); return x == null || y == null ? (x == null ? 1 : 0) - (y == null ? 1 : 0) || Date.parse(b.at) - Date.parse(a.at) : up ? x - y : y - x; }); // without a number: at the end
   const head = (k: keyof Post, name: string, about: string) => <th key={k} scope="col" aria-sort={by === k ? (up ? 'ascending' : 'descending') : undefined}><button className="link" title={about ? `${about}. Click to sort.` : 'Click to sort'} onClick={() => { setUp(by === k && !up); setBy(k); }}>{name}{by === k && <i aria-hidden="true">{up ? ' ▲' : ' ▼'}</i>}</button></th>;
   return <section><h3>Reels and posts <small>the best at the top (one that very few people saw counts a little less); click a heading for another order</small></h3>
-    <div className="stable"><table className="posts"><thead><tr>{head('at', 'Post', 'When it was posted')}{COLUMNS.map(([k, name, about]) => head(k, name, about))}</tr></thead>
-      <tbody>{list.map(p => { const name = p.title || (p.reel ? 'Reel without words' : 'Post without words'); return <tr key={p.id}><th scope="row"><div><Picture src={p.picture} /><span>{p.link ? <a href={p.link} target="_blank" rel="noreferrer" title="Open on Instagram">{name}</a> : <b>{name}</b>}<small>{dayName(p.at, true)}{!p.reel && ' · picture'}</small></span></div></th>{COLUMNS.map(([k, , , text]) => <td key={k}>{text(p)}</td>)}</tr>; })}</tbody></table></div>
+    <Paged id={`stats-posts-${by}-${up}`} name="Reels and posts" list={list} size={10}>{part => <div className="stable"><table className="posts"><thead><tr>{head('at', 'Post', 'When it was posted')}{COLUMNS.map(([k, name, about]) => head(k, name, about))}</tr></thead>
+      <tbody>{part.map(p => { const name = p.title || (p.reel ? 'Reel without words' : 'Post without words'); return <tr key={p.id}><th scope="row"><div><Picture src={p.picture} /><span>{p.link ? <a href={p.link} target="_blank" rel="noreferrer" title="Open on Instagram">{name}</a> : <b>{name}</b>}<small>{dayName(p.at, true)}{!p.reel && ' · picture'}</small></span></div></th>{COLUMNS.map(([k, , , text]) => <td key={k}>{text(p)}</td>)}</tr>; })}</tbody></table></div>}</Paged>
   </section>;
 }
 

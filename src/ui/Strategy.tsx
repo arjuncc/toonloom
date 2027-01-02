@@ -1,5 +1,6 @@
 // The page Strategy: what to work on, and what to post in the next days (strategy.mjs works it out).
 import { useEffect, useRef, useState } from 'react';
+import { Paged } from './Pager';
 import { Icon } from './bits';
 import { api, Copy, Failed, when, type Go } from './Instagram';
 import { Problem, ServiceError, type Trouble } from './Trouble';
@@ -32,7 +33,7 @@ export function Strategy({ go }: { go: Go }) {
   useEffect(() => { void read(); return () => { turn.current++; }; }, []);
   const mark = async (file: string, on: boolean, reel?: Reel) => { try { await api('posted', 'PUT', { file, on, reel }); await read(); } catch (e) { setError((e as Error).message); } };
   if (!s) return error ? <Failed text={error} again={() => void read()} /> : <p className="none" role="status">Looking at your videos and numbers… Only the first time this takes a few seconds.</p>;
-  const kind = (id: string) => s.kinds.find(k => k.id === id)!.name, free = s.made.filter(v => !v.posted), stock = s.ready * s.plan.step;
+  const kind = (id: string) => s.kinds.find(k => k.id === id)!.name, free = s.made.filter(v => !v.posted || v.posted.state === 'elsewhere'), stock = s.ready * s.plan.step;
   return <div className="sall flat" aria-busy={busy} data-busy={busy || undefined}>
     {s.instagram !== 'off' && <p className="none" role="status">Numbers of {when(s.readAt)}.{behind && ' Reading newer ones from Instagram…'}</p>}
     {error && <Problem text={error} />}
@@ -40,7 +41,7 @@ export function Strategy({ go }: { go: Go }) {
     {s.instagram === 'off' && <p className="missed">Instagram is not connected, so this page knows only your stories and videos. The page Statistics says how to connect it.</p>}
     {s.trouble?.card ? <ServiceError t={s.trouble.card} /> : s.trouble && <p className="missed" role="alert">{s.trouble.text}{s.trouble.detail && <small className="fine">{s.trouble.detail}</small>}</p>}
     {s.unknown.length > 0 && <section className="missed"><b>{s.unknown.length === 1 ? 'Which video is this reel?' : `Which videos are these ${s.unknown.length} reels?`}</b> {s.unknown.length === 1 ? 'It was' : 'They were'} not posted with Toonloom. When you say it here, the plan does not suggest that video again.
-      <ul className="which">{s.unknown.slice(0, 6).map(r => <li key={r.id}><span>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.title || 'Reel without words'}</a> : r.title || 'Reel without words'}<small>{when(r.at)}</small></span><select aria-label="Which video is it?" value="" disabled={busy} onChange={e => void mark(e.target.value === '-' ? '' : e.target.value, true, r)}><option value="" disabled>Choose the video…</option>{free.map(v => <option key={v.file} value={v.file}>{v.number}. {v.title}</option>)}<option value="-">None of these</option></select></li>)}</ul>{s.unknown.length > 6 && <small className="fine">The newest 6 are shown first.</small>}</section>}
+      <Paged id="strategy-unknown" name="Reels to name" list={s.unknown} size={6}>{part => <ul className="which">{part.map(r => <li key={r.id}><span>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.title || 'Reel without words'}</a> : r.title || 'Reel without words'}<small>{when(r.at)}</small></span><select aria-label="Which video is it?" value="" disabled={busy} onChange={e => void mark(e.target.value === '-' ? '' : e.target.value, true, r)}><option value="" disabled>Choose the video…</option>{free.map(v => <option key={v.file} value={v.file}>{v.number}. {v.title}</option>)}<option value="-">None of these</option></select></li>)}</ul>}</Paged></section>}
 
     <section><h3>What to work on now</h3><ol className="goals">{s.goals.map((g, i) => <li key={g.title} data-first={i === 0 || undefined}><h4>{g.title}</h4><p>{g.why}</p><ul>{g.todo.map(t => <li key={t}>{t}</li>)}</ul></li>)}</ol>{!s.goals.length && <p className="none">Nothing stands out. Keep the pace.</p>}</section>
 
@@ -60,8 +61,8 @@ export function Strategy({ go }: { go: Go }) {
 
     <section><h3>The three kinds of stories <small>a mix of all three keeps the show fresh</small></h3><ul className="goals">{s.kinds.map(k => <li key={k.id}><h4>{k.name}</h4><p>{k.about}</p><dl><div><dt>On Instagram</dt><dd>{k.posted}</dd></div><div><dt>Ready to post</dt><dd>{k.ready}</dd></div><div><dt>Stories without a video</dt><dd>{k.waiting}</dd></div>{k.counted > 0 && <div><dt>Views, the middle one of {k.counted}</dt><dd>{whole(k.views)}</dd></div>}</dl></li>)}</ul><p className="none">There is least left of “{kind(s.least)}”, so the next new story could be one of those.</p></section>
 
-    {s.waiting.length > 0 && <section><h3>Stories without a video</h3><ul className="days">{s.waiting.map(w => <li key={w.id}><div><b>{w.title}{w.draft ? <i className="tag">Draft</i> : w.begun && <i className="tag">Begun</i>}</b><small>{w.story || kind(w.kind)}</small></div><button onClick={() => go({ page: 'assess', story: w.id })}>Assess</button></li>)}</ul></section>}
+    {s.waiting.length > 0 && <section><h3>Stories without a video</h3><Paged id="strategy-waiting" name="Stories without a video" list={s.waiting} size={10}>{part => <ul className="days">{part.map(w => <li key={w.id}><div><b>{w.title}{w.draft ? <i className="tag">Draft</i> : w.begun && <i className="tag">Begun</i>}</b><small>{w.story || kind(w.kind)}</small></div><button onClick={() => go({ page: 'assess', story: w.id })}>Assess</button></li>)}</ul>}</Paged></section>}
 
-    <section><h3>All episodes <small>tick what is on Instagram already, also when it was posted from somewhere else</small></h3><ul className="ticks">{s.made.map(v => <li key={v.file}><label className="check"><input type="checkbox" disabled={busy || v.posted?.state === 'planned' || (v.posted?.by === 'app' && v.posted.state === 'posted')} checked={v.posted?.state === 'posted'} onChange={e => void mark(v.file, e.target.checked)} /><span>{v.number}. {v.title}</span></label>{v.posted?.state === 'planned' ? <small>planned{v.posted.at && ` for ${when(v.posted.at)}`}</small> : v.posted?.state === 'sending' ? <small>not certain: look on Instagram</small> : v.posted?.link && <a href={v.posted.link} target="_blank" rel="noreferrer">Open</a>}</li>)}</ul></section>
+    <section><h3>All episodes <small>tick what is on Instagram already, also when it was posted from somewhere else</small></h3><Paged id="strategy-episodes" name="All episodes" list={s.made} size={18}>{part => <ul className="ticks">{part.map(v => <li key={v.file}><label className="check"><input type="checkbox" disabled={busy || v.posted?.state === 'planned' || (v.posted?.by === 'app' && v.posted.state === 'posted')} checked={v.posted?.state === 'posted'} onChange={e => void mark(v.file, e.target.checked)} /><span>{v.number}. {v.title}</span></label>{v.posted?.state === 'planned' ? <small>planned{v.posted.at && ` for ${when(v.posted.at)}`}</small> : v.posted?.state === 'elsewhere' ? <small>planned in the Instagram app</small> : v.posted?.state === 'sending' ? <small>not certain: look on Instagram</small> : v.posted?.link && <a href={v.posted.link} target="_blank" rel="noreferrer">Open</a>}</li>)}</ul>}</Paged></section>
   </div>;
 }

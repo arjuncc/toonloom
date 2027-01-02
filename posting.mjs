@@ -38,6 +38,7 @@ export async function post({ file, caption = '', cover = 0, feed = true, ai = fa
     if (!Number.isFinite(cover) || cover < 0 || cover > v.seconds) throw problem(400, 'The cover must lie inside the video');
     const before = (await posted()).filter(p => same(p.file, file));
     if (before.some(p => p.state === 'posted')) throw problem(409, 'This story is on Instagram already');
+    if (before.some(p => p.state === 'elsewhere')) throw problem(409, 'You planned this story in the Instagram app. From here it would appear twice.');
     if (before.some(p => p.state === 'planned')) throw problem(409, 'This story is planned already. On the page Planned you can post it at once, or take the plan away.');
     if (at != null) {
       const t = Date.parse(at); if (typeof at !== 'string' || !Number.isFinite(t)) throw problem(400, 'Choose a day and a time');

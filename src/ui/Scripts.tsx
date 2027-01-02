@@ -2,6 +2,7 @@
 // One without a video opens on the page where the video can be made (#/story); the others open here.
 import { useEffect, useRef, useState } from 'react';
 import { say } from '../store';
+import { Paged } from './Pager';
 import { Icon } from './bits';
 import { type Film } from './Episodes';
 import { api, Failed } from './Instagram';
@@ -38,7 +39,7 @@ function All({ films, boards, fresh }: Props) {
   return <div className="start"><header className="whead"><div><h1>Scripts</h1><p>Every story of the show, scene by scene and word for word.</p></div><div className="two2"><button className="primary" title="Write a story scene by scene" onClick={() => go('scripts', 'new')}><Icon n="write" /> New script</button><button disabled={busy} title="One or more storyboards as .md or .txt files" onClick={() => pick.current!.click()}><Icon n="upload" /> {busy ? 'Adding…' : 'Add scripts'}</button><input ref={pick} type="file" multiple hidden accept=".md,.markdown,.txt,text/markdown,text/plain" aria-label="Script files" onChange={e => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) void take(l); }} /></div></header>
     {bad && <p className="error" role="alert">{bad}</p>}
     {error ? <Failed text={error} again={load} /> : !list ? <p className="none" role="status">Opening the scripts…</p> : !list.length ? <p className="none">There are no scripts yet. Add one, or let the agent write a story.</p>
-      : GROUPS.map(([k, name, about]) => { const l = list.filter(e => e.state === k); return l.length > 0 && <section key={k}><h2>{name} <small>{l.length}</small></h2>{about && <p className="hint">{about}</p>}<ul className="folk scripts">{l.map(card)}</ul></section>; })}
+      : GROUPS.map(([k, name, about]) => { const l = list.filter(e => e.state === k); return l.length > 0 && <section key={k}><h2>{name} <small>{l.length}</small></h2>{about && <p className="hint">{about}</p>}<Paged id={'scripts-' + k} name={name} list={l} size={12}>{part => <ul className="folk scripts">{part.map(card)}</ul>}</Paged></section>; })}
   </div>;
 }
 

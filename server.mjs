@@ -219,6 +219,7 @@ async function api(req, res, url) {
     if (m === 'GET') return send(res, 200, id === 'brief' ? await brief() : await agentPage(id));
     if (m === 'POST') { const o = await json(req, 1e5); return send(res, 200, id === 'stop' ? await stop(o.id) : await tell(o.text, o.id)); }
   }
+  if (kind === 'elsewhere' && m === 'PUT') { const { file } = await json(req, 1e4); return send(res, 200, await (await import('./show.mjs')).markElsewhere(file)); }
   if (kind === 'posted' && m === 'PUT') { const { file, on, reel } = await json(req, 1e4); return send(res, 200, await (await import('./show.mjs')).markPosted(file, Boolean(on), reel)); }
   if (kind === 'stories') {
     const { storyList, look, review } = await import('./assessment.mjs');

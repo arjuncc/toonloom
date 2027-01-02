@@ -2,6 +2,7 @@
 // with things, and every thing that is drawn in the app already. One can look and search; nothing is changed here.
 import { useEffect, useRef, useState } from 'react';
 import { SETS, THINGS } from '../../shared/catalog.mjs';
+import { keepPage, Paged } from './Pager';
 import { Icon } from './bits';
 import { placePic, thingPic } from './editing';
 import { api, Failed } from './Instagram';
@@ -29,19 +30,22 @@ function all(a: Answer): Pic[] {
 }
 const DRAWN = (Object.entries(THINGS) as [ThingKey, { name: string }][]).map(([id, t]) => ({ id, name: t.name }));
 
+const PER = 12;
 export function Assets({ group, id }: { group?: string; id?: string }) {
   const [a, setA] = useState<Answer | null>(null), [error, setError] = useState(''), [q, setQ] = useState(''), from = useRef<string | null>(null);
   const load = () => { setError(''); api<Answer>('pictures').then(setA, e => setError(e.message === 'Not found' ? 'Toonloom was updated and does not know this screen yet. Restart it, then open it again.' : e.message)); }; useEffect(load, []);
   useEffect(() => { if (id) { from.current = `${group}/${id}`; return; } if (!from.current) return; const k = from.current, t = setTimeout(() => document.querySelector<HTMLElement>(`.pics [data-id="${CSS.escape(k)}"]`)?.focus()); return () => clearTimeout(t); }, [id]); // back to the picture one came from
+  const w = q.trim().toLowerCase(), has = (s: string) => s.toLowerCase().includes(w), fits = (p: Pic) => !w || has(p.name) || has(p.about) || p.things.some(has);
+  useEffect(() => { if (a && id && group) keepPage(`assets-${group}-${w}`, all(a).filter(p => p.group === group && fits(p)).findIndex(p => p.id === id), PER); }, [a, group, id]);
   const pics = a ? all(a) : [], here = pics.filter(p => p.group === group), at = id ? here.findIndex(p => p.id === id) : -1;
   if (at >= 0) return <One key={id} p={here[at]} before={here[at - 1]} after={here[at + 1]} q={q.trim()} />;
-  const w = q.trim().toLowerCase(), has = (s: string) => s.toLowerCase().includes(w), fits = (p: Pic) => !w || has(p.name) || has(p.about) || p.things.some(has), things = DRAWN.filter(t => !w || has(t.name)), shown = pics.filter(fits), none = w && !shown.length && !things.length;
+  const things = DRAWN.filter(t => !w || has(t.name)), shown = pics.filter(fits), none = w && !shown.length && !things.length;
   return <div className="start"><header className="whead"><div><h1>Backgrounds and assets</h1><p>Every place, picture and thing there is for the cartoons.</p></div><label className="seek"><Icon n="search" /><input type="search" value={q} placeholder="Search, for example kite" aria-label="Search backgrounds and assets" onChange={e => setQ(e.target.value)} /></label></header>
     {id && a && <p className="missed" role="alert">This picture is not there any more.</p>}
     {error ? <Failed text={error} again={load} /> : !a ? <p className="none" role="status">Opening the pictures…</p> : <>
       {none && <p className="none" role="status">Nothing here is called “{q.trim()}”.</p>}
-      {GROUPS.map(([k, name, about]) => { const l = shown.filter(p => p.group === k); return l.length > 0 && <section key={k}><h2>{name} <small>{l.length}</small></h2><p className="hint">{about}</p><ul className="pics">{l.map(p => { const hit = w ? p.things.filter(has) : []; return <li key={p.id}><a data-id={`${k}/${p.id}`} href={`#/assets/${k}/${encodeURIComponent(p.id)}`}><img src={src(p, 'small')} alt="" loading="lazy" /><b>{p.name}</b><small>{hit.length ? hit.join(', ') : p.about}</small></a></li>; })}</ul></section>; })}
-      {things.length > 0 && <section><h2>Things in the app <small>{things.length}</small></h2><p className="hint">Already drawn, and ready for a scene. In the editor they are under Things.</p><ul className="pics little">{things.map(t => <li key={t.id}><Thing {...t} /></li>)}</ul></section>}
+      {GROUPS.map(([k, name, about]) => { const l = shown.filter(p => p.group === k); return l.length > 0 && <section key={k}><h2>{name} <small>{l.length}</small></h2><p className="hint">{about}</p><Paged id={`assets-${k}-${w}`} name={name} list={l} size={PER}>{part => <ul className="pics">{part.map(p => { const hit = w ? p.things.filter(has) : []; return <li key={p.id}><a data-id={`${k}/${p.id}`} href={`#/assets/${k}/${encodeURIComponent(p.id)}`}><img src={src(p, 'small')} alt="" loading="lazy" /><b>{p.name}</b><small>{hit.length ? hit.join(', ') : p.about}</small></a></li>; })}</ul>}</Paged></section>; })}
+      {things.length > 0 && <section><h2>Things in the app <small>{things.length}</small></h2><p className="hint">Already drawn, and ready for a scene. In the editor they are under Things.</p><Paged id={'assets-things-' + w} name="Things in the app" list={things} size={18}>{part => <ul className="pics little">{part.map(t => <li key={t.id}><Thing {...t} /></li>)}</ul>}</Paged></section>}
     </>}
   </div>;
 }

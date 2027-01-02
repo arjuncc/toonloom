@@ -1,5 +1,6 @@
 // The screen Episodes: every finished episode out of the folder episodes/, to look at, download or post.
 import { useEffect, useRef, useState } from 'react';
+import { keepPage, Paged } from './Pager';
 import { Icon } from './bits';
 import { api, Copy, Failed } from './Instagram';
 import { go } from './route';
@@ -10,6 +11,7 @@ export interface Film { file: string; number: number | null; title: string | nul
 const long = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`, url = (f: Film) => '/api/finished/' + encodeURIComponent(f.file), day = (d: string | number) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const nameOf = (f: Film) => f.title ?? f.english, kindOf = (f: Film) => f.number ? `Episode ${f.number}` : 'Other video';
 
+const PER = 12;
 export function Episodes({ now, act }: { now?: string; act?: string }) {
   const [list, setList] = useState<Film[] | null>(null), [error, setError] = useState(''), from = useRef<string | null>(null), before = useRef(now);
   if (before.current !== now) { from.current = now ? null : before.current ?? null; before.current = now; }
@@ -18,13 +20,14 @@ export function Episodes({ now, act }: { now?: string; act?: string }) {
   const film = list?.find(f => f.file === now), at = film ? list!.indexOf(film) : -1, open = (file: string) => go('episodes', file), post = (file: string) => go('instagram', 'post', file);
   useEffect(() => { if (!now && from.current) document.querySelector<HTMLElement>(`.films [data-file="${from.current}"]`)?.focus(); }, [now]); // back to the tile one came from
   const groups: [string, Film[]][] = [['Episodes', list?.filter(f => f.number) ?? []], ['Other videos', list?.filter(f => !f.number) ?? []]];
+  useEffect(() => { if (film) for (const [name, l] of groups) keepPage('episodes-' + name, l.indexOf(film), PER); }, [film]); // All episodes then opens at this one
   return <div className="stats">{!film && <h1>Finished episodes</h1>}
     <div>
       {error ? <Failed text={error} again={load} /> : !list ? <p className="none" role="status">Looking for your episodes…</p> : !list.length ? <div className="splain"><h3>No finished episodes yet</h3><p>A finished episode appears here as soon as it lies in the folder <code>episodes</code>.</p></div>
         : film ? <Player key={film.file} film={film} back={() => go('episodes')} older={list[at + 1]} newer={list[at - 1]} open={f => open(f.file)} post={post} telegram={act === 'telegram'} />
-          : <div className="sall flat">{groups.map(([name, l]) => l.length > 0 && <section key={name}><h3>{name} <small>{l.length}</small></h3><ul className="films">{l.map(f => <li key={f.file}><button data-file={f.file} onClick={() => open(f.file)} aria-label={`Play ${kindOf(f)}: ${nameOf(f)}, ${long(f.seconds)}${f.posted ? ', on Instagram' : ''}`}>
+          : <div className="sall flat">{groups.map(([name, l]) => l.length > 0 && <section key={name}><h3>{name} <small>{l.length}</small></h3><Paged id={'episodes-' + name} name={name} list={l} size={PER}>{part => <ul className="films">{part.map(f => <li key={f.file}><button data-file={f.file} onClick={() => open(f.file)} aria-label={`Play ${kindOf(f)}: ${nameOf(f)}, ${long(f.seconds)}${f.posted ? ', on Instagram' : ''}`}>
             <span className="poster"><img src={url(f) + '/poster?' + Math.round(f.modified)} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} /><i>{long(f.seconds)}</i>{f.posted && <i className="up">On Instagram</i>}</span>
-            <small>{f.number ? `Episode ${f.number}` : day(f.modified)}</small><b>{nameOf(f)}</b>{f.title && <small>{f.english}</small>}</button></li>)}</ul></section>)}</div>}
+            <small>{f.number ? `Episode ${f.number}` : day(f.modified)}</small><b>{nameOf(f)}</b>{f.title && <small>{f.english}</small>}</button></li>)}</ul>}</Paged></section>)}</div>}
     </div>
   </div>;
 }

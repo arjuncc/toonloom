@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { say } from '../store';
 import { type Newcomer } from '../engine/types';
 import { PROFILES } from '../../shared/profiles.mjs';
+import { Paged } from './Pager';
 import { Icon, IconButton } from './bits';
 import { api, Failed } from './Instagram';
 import { Videos } from './Newcomers';
@@ -23,7 +24,7 @@ export function Characters({ id }: { id?: string }) { return id ? <One key={id} 
 
 function All() {
   const [list, setList] = useState<Head[] | null>(null), [error, setError] = useState(''), load = () => { setError(''); api<Head[]>('characters').then(setList, e => setError(e.message === 'Not found' ? 'Toonloom was updated. Restart it once, then this page works.' : e.message)); }; useEffect(load, []);
-  const part = (title: string, l: Head[], about?: string) => <section><h2>{title}</h2>{about && <p className="hint">{about}</p>}<ul className="folk">{l.map(c => <li key={c.id}><button onClick={() => go('characters', c.id)}><Portrait c={c} /><span><b>{c.name}{(c.ml || baseOf(c.id).ml) && <i> {c.ml || baseOf(c.id).ml}</i>}</b><small>{baseOf(c.id).role ?? c.about}</small><small>{many(c.pictures, 'picture')}, {many(c.motion, 'motion reference')}</small></span></button></li>)}</ul></section>;
+  const part = (title: string, l: Head[], about?: string) => <section><h2>{title}</h2>{about && <p className="hint">{about}</p>}<Paged id={'characters-' + title} name={title} list={l} size={12}>{some => <ul className="folk">{some.map(c => <li key={c.id}><button onClick={() => go('characters', c.id)}><Portrait c={c} /><span><b>{c.name}{(c.ml || baseOf(c.id).ml) && <i> {c.ml || baseOf(c.id).ml}</i>}</b><small>{baseOf(c.id).role ?? c.about}</small><small>{many(c.pictures, 'picture')}, {many(c.motion, 'motion reference')}</small></span></button></li>)}</ul>}</Paged></section>;
   const fresh = list?.filter(c => c.group === 'new') ?? [];
   return <div className="start"><header className="whead"><div><h1>Characters</h1><p>Who is in the show, with the pictures and videos they are drawn from.</p></div><button className="primary" onClick={() => go('characters', 'new')}><Icon n="plus" /> New character</button></header>
     {error ? <Failed text={error} again={load} /> : !list ? <p className="none" role="status">Opening the characters…</p> : <>

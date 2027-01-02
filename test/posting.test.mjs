@@ -91,3 +91,10 @@ test('the finished episodes: newest first, with the same video in data/exports a
   const p = await show.poster('minnu-episode-90-test.mp4', eps); assert.ok(p.startsWith(path.join(dir, 'posters')) && fs.statSync(p).size > 0); await assert.rejects(show.poster('../server.mjs', eps), /not there/);
   assert.deepEqual(await show.finished(path.join(dir, 'nowhere')), []);
 });
+test('planned in the Instagram app: not offered and not posted from here, until it is taken back or linked to its reel', async () => {
+  await show.changePosted(() => []); await show.markElsewhere(FILE); await show.markElsewhere(FILE); let l = await show.posted(); assert.deepEqual(l.map(p => [p.file, p.state]), [[FILE, 'elsewhere']]);
+  await assert.rejects(post({ file: FILE, caption: 'A caption that is long enough' }), /Instagram app/);
+  await show.markPosted(FILE, false); assert.deepEqual(await show.posted(), []);
+  await show.markElsewhere(FILE); await show.markPosted(FILE, true, { id: '12345678', link: 'https://www.instagram.com/reel/abc/', at: '2027-01-02T04:30:00Z' }); l = await show.posted(); assert.equal(l.length, 1); assert.equal(l[0].state, 'posted'); assert.equal(l[0].id, '12345678');
+  await assert.rejects(show.markElsewhere(FILE), /already/); await show.changePosted(() => []);
+});

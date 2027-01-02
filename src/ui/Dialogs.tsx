@@ -4,6 +4,7 @@ import { exportVideo, pixels, type Exported } from '../engine/exporter';
 import { KINDS, SCREENS } from '../../shared/catalog.mjs';
 import { SHAPES, shapeOf, totalDuration, type Kind, type Shape } from '../engine/types';
 import { flushSave, get, loadProject, say, showSubtitles, useStore } from '../store';
+import { Paged } from './Pager';
 import { Icon, Screen, Search, SHAPE_NAMES, ShapeIcon } from './bits';
 import { holdPreview, stage } from './playback';
 
@@ -13,7 +14,7 @@ export function Open({ close }: { close: () => void }) {
   const found = list?.filter(p => !q || (p.name || 'Untitled').toLowerCase().includes(q));
   return <Screen title="Open an animation" close={close}>
     {list && list.length > 6 && <Search value={look} set={setLook} label="Search your animations" />}
-    <ul className="projects">{found?.map(p => <li key={p.id}><button aria-current={p.id === now || undefined} onClick={async () => { try { await loadProject(p.id); close(); } catch (e) { say((e as Error).message, true); } }}><b>{p.kind && SCREENS.length > 1 && <i className="tag">{KINDS[p.kind].name}</i>}{p.name || 'Untitled'}{p.id === now && <i className="tag">Open now</i>}</b><small>{new Date(p.modified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</small></button></li>)}{list?.length === 0 && <li>Nothing saved yet.</li>}{list && list.length > 0 && !found!.length && <li>No animation is called “{look.trim()}”.</li>}{!list && <li>Loading…</li>}</ul>
+    <Paged id={'projects-' + q} name="Your animations" list={found ?? []} size={12}>{part => <ul className="projects">{part.map(p => <li key={p.id}><button aria-current={p.id === now || undefined} onClick={async () => { try { await loadProject(p.id); close(); } catch (e) { say((e as Error).message, true); } }}><b>{p.kind && SCREENS.length > 1 && <i className="tag">{KINDS[p.kind].name}</i>}{p.name || 'Untitled'}{p.id === now && <i className="tag">Open now</i>}</b><small>{new Date(p.modified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</small></button></li>)}{list?.length === 0 && <li>Nothing saved yet.</li>}{list && list.length > 0 && !found!.length && <li>No animation is called “{look.trim()}”.</li>}{!list && <li>Loading…</li>}</ul>}</Paged>
   </Screen>;
 }
 

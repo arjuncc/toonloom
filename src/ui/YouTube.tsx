@@ -1,6 +1,7 @@
 // The screen YouTube: sign in once, upload a finished video (only for oneself, now, or at a planned time), and what is on the channel.
 // The server does it (youtube.mjs); closing this screen does not stop an upload. Nothing becomes public without a second press.
 import { useEffect, useRef, useState } from 'react';
+import { Paged } from './Pager';
 import { Icon, Tick } from './bits';
 import { api, Failed, when } from './Instagram';
 import { local, SOON } from './Planned';
@@ -101,8 +102,8 @@ function Videos({ s, call, error, busy }: { s: State; call: Call; error: string;
     {what === 'match' && <div className="paper more"><label className="pickone"><span>This is</span><select autoFocus defaultValue="" disabled={busy} onChange={e => e.target.value && void act('/match', { id: v.id, file: e.target.value === '-' ? null : e.target.value })}><option value="" disabled>Choose the video…</option><option value="-">None of my episodes</option>{films.filter(f => FULL.test(f.file) || f.width > f.height).sort((a, b) => (a.number ?? 999) - (b.number ?? 999)).map(f => <option key={f.file} value={f.file}>{nice(f)} ({minutes(f.seconds)})</option>)}</select></label></div>}
   </li>; };
   return <div className="sall flat" aria-busy={busy}>{error && <Problem text={error} />}
-    <section><div className="shead"><h3>What is planned</h3><span className="space" /><button onClick={() => open('calendar')}>Open the calendar</button><button onClick={() => open('youtube', 'upload')}><Icon n="upload" /> Upload a video…</button></div>{ahead.length ? <><p className="none">YouTube makes these public on time, also while this computer is off.</p><ol className="days plans">{ahead.map(row)}</ol></> : <p className="none">Nothing is planned.</p>}</section>
-    <section><div className="shead"><h3>On the channel</h3><span className="space" /><button disabled={busy} onClick={() => void call('?fresh')}>Refresh</button></div>{rest.length ? <ul className="days plans">{rest.map(row)}</ul> : <p className="none">There is nothing on the channel yet.</p>}{s.more && <p className="none">Only the newest 200 videos are shown.</p>}</section>
+    <section><div className="shead"><h3>What is planned</h3><span className="space" /><button onClick={() => open('calendar')}>Open the calendar</button><button onClick={() => open('youtube', 'upload')}><Icon n="upload" /> Upload a video…</button></div>{ahead.length ? <><p className="none">YouTube makes these public on time, also while this computer is off.</p><Paged id="youtube-ahead" name="What is planned" list={ahead} size={10}>{part => <ol className="days plans">{part.map(row)}</ol>}</Paged></> : <p className="none">Nothing is planned.</p>}</section>
+    <section><div className="shead"><h3>On the channel</h3><span className="space" /><button disabled={busy} onClick={() => void call('?fresh')}>Refresh</button></div>{rest.length ? <Paged id="youtube-channel" name="On the channel" list={rest} size={10}>{part => <ul className="days plans">{part.map(row)}</ul>}</Paged> : <p className="none">There is nothing on the channel yet.</p>}{s.more && <p className="none">Only the newest 200 videos are shown.</p>}</section>
   </div>;
 }
 /** Another day and time for a planned video. Also used by the calendar. */

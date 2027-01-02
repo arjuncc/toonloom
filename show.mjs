@@ -132,13 +132,20 @@ export async function poster(file, dir = EPISODES) {
 }
 
 // ---------------------------------------------------------------- what is on Instagram already
-// { file, state: 'posted' | 'sending' | 'planned' | 'other', id, link, at, by: 'app' | 'hand', container }; 'planned' waits at the twin (twin.mjs); 'other' is a reel that is none of the finished videos, without a file
+// { file, state: 'posted' | 'sending' | 'planned' | 'other', id, link, at, by: 'app' | 'hand', container }; 'planned' waits at the twin (twin.mjs); 'elsewhere' was planned in the Instagram app, which Toonloom cannot see, so the creator says it; 'other' is a reel that is none of the finished videos, without a file
 const POSTS = path.join(DATA, 'instagram-posts.json');
 export const posted = () => readJson(POSTS, []);
 export const same = (a, b) => a === b || (numberOf(a) != null && numberOf(a) === numberOf(b));
 let writing = Promise.resolve();
 /** Changes the list; one change waits for the other. */
 export const changePosted = fn => (writing = writing.catch(() => {}).then(async () => { const next = fn(await posted()); await writeJson(POSTS, next); return next; }));
+/** The creator has planned this story in the Instagram app: it is not offered here any more. markPosted(file, false) takes it back. */
+export async function markElsewhere(file) {
+  if (!VIDEO.test(file ?? '') || !fs.existsSync(path.join(EXPORTS, file))) throw problem(404, 'This video is not there');
+  const here = (await posted()).find(p => same(p.file, file));
+  if (here) { if (here.state === 'elsewhere') return posted(); throw problem(409, here.state === 'posted' ? 'This story is on Instagram already' : here.state === 'planned' ? 'This story is planned here. Take the plan away on the page Planned first.' : 'First find out how the last try ended.'); }
+  return changePosted(l => l.some(p => same(p.file, file)) ? l : [...l, { file, state: 'elsewhere', id: null, link: null, at: null, by: 'hand' }]);
+}
 /** Ticked or unticked by hand; with `reel` also which reel on Instagram it is. Without a file: the reel is none of these videos. */
 export async function markPosted(file, on, reel = null) {
   const known = reel && /^\d{5,30}$/.test(reel.id ?? '') ? { id: reel.id, link: /^https:\/\/www\.instagram\.com\/[\w/.-]*$/.test(reel.link ?? '') ? reel.link : null, at: Number.isFinite(Date.parse(reel.at)) ? new Date(reel.at).toISOString() : null } : { id: null, link: null, at: null };

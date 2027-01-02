@@ -1,6 +1,7 @@
 // The page Planned: the reels that wait at the publisher on the server (twin.mjs, ../toonloom-twin),
 // which posts them on time even while this computer is off.
 import { useEffect, useState } from 'react';
+import { Paged } from './Pager';
 import { Icon } from './bits';
 import { api, Failed, SyncNow, when, type Go } from './Instagram';
 import { Problem } from './Trouble';
@@ -31,17 +32,17 @@ export function Planned({ go }: { go: Go }) {
     {adrift.map(h => <div className="missed" key={h.plan}><b>{h.file}</b>, {when(h.at)}: {h.lost ? 'the publisher does not know this plan any more. Look on Instagram whether the reel is there. Then take the plan away here.' : 'it is not certain yet whether this plan reached the publisher. Toonloom asks again by itself.'}{h.lost && <> <button disabled={busy} onClick={() => void act(h.plan, 'DELETE')}>Take it away</button></>}</div>)}
     <section><div className="shead"><h3>What is planned</h3><span className="space" /><SyncNow at={synced} run={sync} />{s.page && <a className="button" href={s.page} target="_blank" rel="noreferrer">Open the publisher’s page</a>}<button onClick={() => go({ page: 'post' })}><Icon n="upload" />Plan a video…</button></div>
       {ahead.length ? <><p className="none">The publisher posts these on time, also while this computer is off.</p>
-        <ol className="days plans">{ahead.map(p => { const mine = open?.id === p.id ? open.what : null, idle = p.state === 'waiting' && !p.hurry, set = (what: 'change' | 'now' | 'remove') => setOpen(mine === what ? null : { id: p.id, what }); return <li key={p.id}>
+        <Paged id="planned-ahead" name="What is planned" list={ahead} size={10}>{part => <ol className="days plans">{part.map(p => { const mine = open?.id === p.id ? open.what : null, idle = p.state === 'waiting' && !p.hurry, set = (what: 'change' | 'now' | 'remove') => setOpen(mine === what ? null : { id: p.id, what }); return <li key={p.id}>
           <time dateTime={p.at}>{when(p.at)}</time>
           <div><b>{p.title}{!idle && <i className="tag">{p.hurry && p.state === 'waiting' ? 'Goes out now' : NAMES[p.state]}</i>}</b><small>{p.caption.split('\n')[0]}</small>{p.note && <small className="warnline">{p.note}{p.again && ` It tries again at ${when(p.again)}.`}</small>}</div>
           {idle && <div className="acts"><button disabled={busy} aria-expanded={mine === 'change'} onClick={() => set('change')}>Change…</button><button disabled={busy} aria-expanded={mine === 'now'} onClick={() => set('now')}>Post now…</button><button disabled={busy} aria-expanded={mine === 'remove'} onClick={() => set('remove')}>Take away…</button></div>}
           {idle && mine === 'change' && <Change p={p} busy={busy} close={() => setOpen(null)} save={(at, caption) => void act(p.id, 'PATCH', { at, caption })} />}
           {idle && mine === 'now' && <div className="missed more" role="alertdialog" aria-label="Post it now?"><b>Post it now?</b> “{p.title}” becomes public on Instagram in a few minutes.<div className="dfoot"><button onClick={() => setOpen(null)}>Not yet</button><button className="primary" disabled={busy} autoFocus onClick={() => void act(p.id + '/now', 'POST')}>Yes, post it now</button></div></div>}
           {idle && mine === 'remove' && <div className="missed more" role="alertdialog" aria-label="Take the plan away?"><b>Take the plan away?</b> Then “{p.title}” is not posted. You can plan it again.<div className="dfoot"><button onClick={() => setOpen(null)}>Keep it</button><button className="primary" disabled={busy} autoFocus onClick={() => void act(p.id, 'DELETE')}>Yes, take it away</button></div></div>}
-        </li>; })}</ol></>
+        </li>; })}</ol>}</Paged></>
         : <p className="none">Nothing is planned. Choose a video on the page Post and a time for it.</p>}
     </section>
-    {past.length > 0 && <section><h3>Lately</h3><ul className="days">{past.slice(0, 15).map(p => <li key={p.id}><time dateTime={p.postedAt ?? p.at}>{when(p.postedAt ?? p.at)}</time><div><b>{p.title}<i className="tag" data-state={p.state}>{NAMES[p.state]}</i></b>{p.note && <small className={p.state === 'posted' ? undefined : 'warnline'}>{p.note}</small>}</div>{p.link && <a className="button" href={p.link} target="_blank" rel="noreferrer">Open</a>}{(p.state === 'failed' || p.state === 'missed') && <button onClick={() => go({ page: 'post', file: p.file, caption: p.caption })}>Plan again…</button>}</li>)}</ul></section>}
+    {past.length > 0 && <section><h3>Lately</h3><Paged id="planned-past" name="Lately" list={past} size={10}>{part => <ul className="days">{part.map(p => <li key={p.id}><time dateTime={p.postedAt ?? p.at}>{when(p.postedAt ?? p.at)}</time><div><b>{p.title}<i className="tag" data-state={p.state}>{NAMES[p.state]}</i></b>{p.note && <small className={p.state === 'posted' ? undefined : 'warnline'}>{p.note}</small>}</div>{p.link && <a className="button" href={p.link} target="_blank" rel="noreferrer">Open</a>}{(p.state === 'failed' || p.state === 'missed') && <button onClick={() => go({ page: 'post', file: p.file, caption: p.caption })}>Plan again…</button>}</li>)}</ul>}</Paged></section>}
   </div>;
 }
 
