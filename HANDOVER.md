@@ -300,7 +300,7 @@ July has no voice yet. The list the scripts use is in `data/episodes/olichukali/
 
 | Key | Where | Used for |
 |---|---|---|
-| `ELEVENLABS_API_KEY_2`, otherwise `ELEVENLABS_API_KEY` | `.env` in this folder or in Cadence | Recording voices, paid |
+| `ELEVENLABS_API_KEY`, and only when it is not set `ELEVENLABS_API_KEY_2` | `.env` in this folder or in Cadence | Recording voices, paid |
 | `GEMINI_API_KEY` | `F:\Voleergo\cadence\.env`, shared with that project | Checking the recordings |
 | `ANTHROPIC_API_KEY` | Not set | Only "Make with AI" in Toonloom |
 

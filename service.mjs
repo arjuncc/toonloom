@@ -3,7 +3,7 @@
 import { problem } from './show.mjs';
 
 const SERVICES = {
-  elevenlabs: { name: 'ElevenLabs', does: 'Records the voices', link: { label: 'Open ElevenLabs', url: 'https://elevenlabs.io/app/settings/api-keys' }, key: 'ELEVENLABS_API_KEY_2' },
+  elevenlabs: { name: 'ElevenLabs', does: 'Records the voices', link: { label: 'Open ElevenLabs', url: 'https://elevenlabs.io/app/settings/api-keys' }, key: 'ELEVENLABS_API_KEY' },
   gemini: { name: 'Google Gemini', does: 'Listens to the recorded voices', link: { label: 'Open Google AI Studio', url: 'https://aistudio.google.com/' }, key: 'GEMINI_API_KEY' },
   claude: { name: 'Claude', does: 'Runs the agent and the reviews', link: { label: 'Open Claude', url: 'https://claude.ai/settings/usage' } },
   instagram: { name: 'Instagram', does: 'Gives the numbers and takes the posts', link: null, key: 'IG_ACCESS_TOKEN' },
